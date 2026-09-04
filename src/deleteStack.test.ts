@@ -1,5 +1,3 @@
-'use strict';
-
 import * as actualS3 from '@aws-sdk/client-s3';
 import * as actualCloudFormation from '@aws-sdk/client-cloudformation';
 import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';

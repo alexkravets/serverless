@@ -2,8 +2,6 @@
  * @file Builds the CloudFormation template for a `@kravc/dos` service.
  */
 
-'use strict';
-
 import { type Config } from './getConfig';
 import {
   DEFAULT_ENV,

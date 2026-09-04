@@ -1,5 +1,3 @@
-'use strict';
-
 import * as actualCloudWatchLogs from '@aws-sdk/client-cloudwatch-logs';
 import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';
 

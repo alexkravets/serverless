@@ -2,8 +2,6 @@
  * @file Shared constants used to build the CloudFormation template.
  */
 
-'use strict';
-
 const ROOT_PATH = process.cwd();
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports

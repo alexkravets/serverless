@@ -1,5 +1,3 @@
-'use strict';
-
 import * as fs from 'fs';
 import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';
 

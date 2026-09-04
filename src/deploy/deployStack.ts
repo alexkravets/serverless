@@ -2,8 +2,6 @@
  * @file Creates and executes a CloudFormation change set to deploy a stack.
  */
 
-'use strict';
-
 import {
   CloudFormationClient,
   CreateChangeSetCommand,

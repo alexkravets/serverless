@@ -2,8 +2,6 @@
  * @file Loads environment-specific config via the `config` package.
  */
 
-'use strict';
-
 import { DEFAULT_ENV, DEFAULT_NODE_ENV } from './constants';
 
 export interface DynamoTableConfig {

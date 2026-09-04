@@ -2,8 +2,6 @@
  * @file Polls CloudWatch Logs for a deployed function and streams to stdout.
  */
 
-'use strict';
-
 import { CloudWatchLogsClient, FilterLogEventsCommand } from '@aws-sdk/client-cloudwatch-logs';
 
 import getConfig, { type Env } from './getConfig';

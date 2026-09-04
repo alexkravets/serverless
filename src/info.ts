@@ -2,8 +2,6 @@
  * @file Prints CloudFormation stack outputs for a deployed environment.
  */
 
-'use strict';
-
 import { CloudFormationClient, DescribeStacksCommand } from '@aws-sdk/client-cloudformation';
 
 import getConfig, { type Env } from './getConfig';

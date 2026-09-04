@@ -2,8 +2,6 @@
  * @file Creates the deployment S3 bucket if it does not already exist.
  */
 
-'use strict';
-
 import {
   CreateBucketCommand,
   HeadBucketCommand,

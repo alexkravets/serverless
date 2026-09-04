@@ -1,5 +1,3 @@
-'use strict';
-
 import * as fs from 'fs';
 import type { S3Client } from '@aws-sdk/client-s3';
 import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';

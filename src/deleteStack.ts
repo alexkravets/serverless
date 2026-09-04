@@ -2,8 +2,6 @@
  * @file Empties the deployment S3 bucket and deletes the CloudFormation stack.
  */
 
-'use strict';
-
 import {
   S3Client,
   ListObjectVersionsCommand,

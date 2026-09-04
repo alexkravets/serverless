@@ -2,8 +2,6 @@
  * @file Derives the CloudFormation stack name, region, and profile from config.
  */
 
-'use strict';
-
 import { type Config } from './getConfig';
 import { DEFAULT_SERVICE, DEFAULT_ENV } from './constants';
 

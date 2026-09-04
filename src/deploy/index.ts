@@ -2,8 +2,6 @@
  * @file Zips the project, uploads it to S3, and deploys the CFN stack.
  */
 
-'use strict';
-
 import { S3Client } from '@aws-sdk/client-s3';
 import { CloudFormationClient } from '@aws-sdk/client-cloudformation';
 

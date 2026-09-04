@@ -2,8 +2,6 @@
  * @file Determines whether to CREATE or UPDATE the CloudFormation stack.
  */
 
-'use strict';
-
 import {
   CloudFormationClient,
   DescribeStacksCommand

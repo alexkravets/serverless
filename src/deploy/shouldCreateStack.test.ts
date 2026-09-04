@@ -1,5 +1,3 @@
-'use strict';
-
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import type { CloudFormationClient } from '@aws-sdk/client-cloudformation';
 

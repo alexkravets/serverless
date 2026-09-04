@@ -2,8 +2,6 @@
  * @file Builds the CloudFormation template and writes it for inspection.
  */
 
-'use strict';
-
 import * as fs from 'fs';
 import { dump } from 'js-yaml';
 

@@ -1,5 +1,3 @@
-'use strict';
-
 import { beforeEach, describe, expect, it } from 'bun:test';
 
 import getDeploymentMeta from './getDeploymentMeta';

@@ -2,8 +2,6 @@
  * @file Uploads the deployment zip to S3 and removes the local copy.
  */
 
-'use strict';
-
 import * as fs from 'fs';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 
