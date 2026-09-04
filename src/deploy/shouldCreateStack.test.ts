@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import type { CloudFormationClient } from '@aws-sdk/client-cloudformation';
+
 import shouldCreateStack from './shouldCreateStack';
 
 let mockSend: ReturnType<typeof mock>;

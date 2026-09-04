@@ -1,3 +1,7 @@
+/**
+ * @file Creates and executes a CloudFormation change set to deploy a stack.
+ */
+
 'use strict';
 
 import {
@@ -11,6 +15,7 @@ import {
   waitUntilStackCreateComplete,
   waitUntilStackUpdateComplete,
 } from '@aws-sdk/client-cloudformation';
+
 import shouldCreateStack from './shouldCreateStack';
 
 const _waitForChangeSet = async (
@@ -22,12 +27,21 @@ const _waitForChangeSet = async (
 
   try {
     await waiter(
-      { client: cfn, maxWaitTime: 300 },
-      { StackName, ChangeSetName },
+      {
+        client: cfn,
+        maxWaitTime: 300,
+      },
+      {
+        StackName,
+        ChangeSetName,
+      },
     );
 
   } catch {
-    const desc = await cfn.send(new DescribeChangeSetCommand({ StackName, ChangeSetName }));
+    const desc = await cfn.send(new DescribeChangeSetCommand({
+      StackName,
+      ChangeSetName,
+    }));
 
     const reason = desc.StatusReason ?? '';
 
@@ -38,7 +52,10 @@ const _waitForChangeSet = async (
     if (hasNoChanges) {
       console.log('No changes to deploy.');
 
-      const command = new DeleteChangeSetCommand({ StackName, ChangeSetName });
+      const command = new DeleteChangeSetCommand({
+        StackName,
+        ChangeSetName,
+      });
       await cfn.send(command);
 
       return;
@@ -52,7 +69,7 @@ const deployStack = async (
   cfn: CloudFormationClient,
   StackName: string,
   template: Record<string, unknown>
-) => {
+): Promise<void> => {
   const TemplateBody = JSON.stringify(template);
   const ChangeSetName = `deploy-${Date.now()}`;
 
@@ -61,11 +78,11 @@ const deployStack = async (
     : 'UPDATE';
 
   const command1 = new CreateChangeSetCommand({
-    Capabilities: ['CAPABILITY_IAM', 'CAPABILITY_NAMED_IAM'],
     StackName,
     TemplateBody,
     ChangeSetName,
     ChangeSetType,
+    Capabilities: ['CAPABILITY_IAM', 'CAPABILITY_NAMED_IAM'],
   });
 
   console.log(`Deploying stack ${StackName}...`);
@@ -74,20 +91,29 @@ const deployStack = async (
 
   await _waitForChangeSet(cfn, StackName, ChangeSetName);
 
-  const command2 = new ExecuteChangeSetCommand({ StackName, ChangeSetName });
+  const command2 = new ExecuteChangeSetCommand({
+    StackName,
+    ChangeSetName,
+  });
 
   await cfn.send(command2);
 
-  const waiter = ChangeSetType === 'CREATE'
+  const isCreate = ChangeSetType === 'CREATE';
+
+  const waiter = isCreate
     ? waitUntilStackCreateComplete
     : waitUntilStackUpdateComplete;
 
-  await waiter({ client: cfn, maxWaitTime: 600 }, { StackName });
+  await waiter({
+    client: cfn,
+    maxWaitTime: 600,
+  }, { StackName });
 
   const command3 = new DescribeStacksCommand({ StackName });
 
   const result = await cfn.send(command3);
-  const outputs = result.Stacks?.[0]?.Outputs ?? [];
+  const [stack] = result.Stacks ?? [];
+  const outputs = stack?.Outputs ?? [];
 
   console.log('\nDeployment complete:');
 

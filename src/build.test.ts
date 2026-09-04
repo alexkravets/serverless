@@ -1,11 +1,12 @@
 'use strict';
 
 import { beforeEach, describe, expect, it } from 'bun:test';
+
 import build from './build';
 import { DEFAULT_ENV, DEFAULT_NODE_ENV, DEFAULT_TABLE } from './constants';
 
-// Default service name derived from this package's own package.json:
-// name: @kravc/serverless → kravc-serverless-v2
+/* Default service name derived from this package's own package.json: */
+/* name: @kravc/serverless → kravc-serverless-v2 */
 const PKG_SERVICE = 'kravc-serverless-v2';
 
 beforeEach(() => {
@@ -41,7 +42,12 @@ describe('build()', () => {
     });
 
     it('uses your chosen timeout and memory size', () => {
-      const fn = getResources(build({ serverless: { timeout: 30, memorySize: 512 } })).ApiFunction.Properties;
+      const fn = getResources(build({
+        serverless: {
+          timeout: 30,
+          memorySize: 512,
+        },
+      })).ApiFunction.Properties;
       expect(fn.Timeout).toBe(30);
       expect(fn.MemorySize).toBe(512);
     });
@@ -127,26 +133,43 @@ describe('build()', () => {
     });
 
     it('grants DynamoDB access when you configure a table', () => {
-      const stmt   = getIamStatements(build({ aws: { region: 'us-east-1' }, dynamodb: { name: 'my-table' } }));
+      const stmt   = getIamStatements(build({
+        aws: { region: 'us-east-1' },
+        dynamodb: { name: 'my-table' },
+      }));
       const dynamo = stmt.find((s: { Action: string[] }) => s.Action.includes('dynamodb:Query'));
       expect(dynamo).toBeDefined();
-      expect(dynamo.Resource[0]).toContain('my-table-test');
+      const [dynamoResource] = dynamo.Resource;
+      expect(dynamoResource).toContain('my-table-test');
     });
 
     it('adds the environment suffix to the DynamoDB table name', () => {
-      const stmt   = getIamStatements(build({ aws: { region: 'us-east-1' }, dynamodb: { name: 'users' } }));
+      const stmt   = getIamStatements(build({
+        dynamodb: { name: 'users' },
+        aws: { region: 'us-east-1' },
+      }));
       const dynamo = stmt.find((s: { Action: string[] }) => s.Action.includes('dynamodb:Query'));
-      expect(dynamo.Resource[0]).toContain('users-test');
+      const [dynamoResource] = dynamo.Resource;
+      expect(dynamoResource).toContain('users-test');
     });
 
     it('uses only the DynamoDB actions you specify', () => {
-      const stmt   = getIamStatements(build({ dynamodb: { name: 'tbl', actions: ['dynamodb:GetItem'] } }));
+      const stmt   = getIamStatements(build({
+        dynamodb: {
+          name: 'tbl',
+          actions: ['dynamodb:GetItem'],
+        },
+      }));
       const dynamo  = stmt.find((s: { Action: string[] }) => Array.isArray(s.Action) && s.Action.includes('dynamodb:GetItem'));
       expect(dynamo.Action).toEqual(['dynamodb:GetItem']);
     });
 
     it('includes extra IAM permissions you provide', () => {
-      const custom = { Effect: 'Allow', Action: ['s3:GetObject'], Resource: 'arn:aws:s3:::my-bucket/*' };
+      const custom = {
+        Effect: 'Allow',
+        Action: ['s3:GetObject'],
+        Resource: 'arn:aws:s3:::my-bucket/*',
+      };
       const stmt   = getIamStatements(build({ serverless: { iamRoleStatements: [custom] } }));
       expect(stmt).toContainEqual(custom);
     });
@@ -167,7 +190,10 @@ describe('build()', () => {
   });
 
   it('copies your serverless.custom settings into the template', () => {
-    const custom = { featureFlag: true, nested: { a: 1 } };
+    const custom = {
+      nested: { a: 1 },
+      featureFlag: true,
+    };
     const result = build({ serverless: { custom } });
     expect(result.custom).toBe(custom);
   });
@@ -187,17 +213,25 @@ describe('build()', () => {
   });
 
   it('uses the default table name when no DynamoDB name is given', () => {
-    const stmt = getIamStatements(build({ aws: { region: 'us-east-1' }, dynamodb: {} }));
+    const stmt = getIamStatements(build({
+      dynamodb: {},
+      aws: { region: 'us-east-1' },
+    }));
     const dynamo = stmt.find((s: { Action: string[] }) => s.Action.includes('dynamodb:Query'));
     expect(dynamo).toBeDefined();
-    expect(dynamo!.Resource[0]).toContain(`${DEFAULT_TABLE}-test`);
+    const [dynamoResource] = dynamo!.Resource;
+    expect(dynamoResource).toContain(`${DEFAULT_TABLE}-test`);
   });
 });
 
-// Helpers
+/* Helpers */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const getResources = (template: Record<string, any>) => template.Resources;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const getIamStatements = (template: Record<string, any>): any[] =>
-  template.Resources.LambdaRole.Properties.Policies[0].PolicyDocument.Statement;
+const getIamStatements = (template: Record<string, any>): any[] => {
+  const [policy] = template.Resources.LambdaRole.Properties.Policies;
+  const statement = policy.PolicyDocument.Statement;
+
+  return statement;
+};

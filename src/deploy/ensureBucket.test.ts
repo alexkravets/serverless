@@ -1,7 +1,8 @@
 'use strict';
 
-import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import type { S3Client } from '@aws-sdk/client-s3';
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
+
 import ensureBucket from './ensureBucket';
 
 let mockSend: ReturnType<typeof mock>;
@@ -32,7 +33,7 @@ describe('ensureBucket()', () => {
       .mockRejectedValueOnce(new Error('NotFound'))
       .mockResolvedValueOnce({});
     await ensureBucket(s3, 'my-bucket', 'us-east-1');
-    const createCommand = mockSend.mock.calls[1][0];
+    const [, [createCommand]] = mockSend.mock.calls;
     expect(createCommand.input.CreateBucketConfiguration).toBeUndefined();
   });
 
@@ -41,7 +42,7 @@ describe('ensureBucket()', () => {
       .mockRejectedValueOnce(new Error('NotFound'))
       .mockResolvedValueOnce({});
     await ensureBucket(s3, 'my-bucket', 'eu-west-1');
-    const createCommand = mockSend.mock.calls[1][0];
+    const [, [createCommand]] = mockSend.mock.calls;
     expect(createCommand.input.CreateBucketConfiguration).toEqual({ LocationConstraint: 'eu-west-1' });
   });
 
@@ -50,7 +51,7 @@ describe('ensureBucket()', () => {
       .mockRejectedValueOnce(new Error('NotFound'))
       .mockResolvedValueOnce({});
     await ensureBucket(s3, 'my-bucket', undefined);
-    const createCommand = mockSend.mock.calls[1][0];
+    const [, [createCommand]] = mockSend.mock.calls;
     expect(createCommand.input.CreateBucketConfiguration).toBeUndefined();
   });
 });

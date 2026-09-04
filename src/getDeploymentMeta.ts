@@ -1,3 +1,7 @@
+/**
+ * @file Derives the CloudFormation stack name, region, and profile from config.
+ */
+
 'use strict';
 
 import { type Config } from './getConfig';
@@ -26,11 +30,13 @@ const getDeploymentMeta = (config: Config): DeploymentMeta => {
 
   const region = aws.region;
 
-  return {
+  const deploymentMeta = {
     region,
     profile,
     stackName,
   };
+
+  return deploymentMeta;
 };
 
 export default getDeploymentMeta;

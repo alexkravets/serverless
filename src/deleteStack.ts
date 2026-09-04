@@ -1,18 +1,23 @@
+/**
+ * @file Empties the deployment S3 bucket and deletes the CloudFormation stack.
+ */
+
 'use strict';
 
-import {
-  CloudFormationClient,
-  DeleteStackCommand,
-  waitUntilStackDeleteComplete,
-} from '@aws-sdk/client-cloudformation';
 import {
   S3Client,
   ListObjectVersionsCommand,
   DeleteObjectsCommand,
   DeleteBucketCommand,
 } from '@aws-sdk/client-s3';
-import getDeploymentMeta from './getDeploymentMeta';
+import {
+  CloudFormationClient,
+  DeleteStackCommand,
+  waitUntilStackDeleteComplete,
+} from '@aws-sdk/client-cloudformation';
+
 import getConfig, { type Env } from './getConfig';
+import getDeploymentMeta from './getDeploymentMeta';
 
 const deleteBucket = async (s3: S3Client, bucket: string) => {
   console.log(`Emptying deployment bucket ${bucket}...`);
@@ -30,9 +35,14 @@ const deleteBucket = async (s3: S3Client, bucket: string) => {
     const objects = [
       ...(result.Versions ?? []),
       ...(result.DeleteMarkers ?? []),
-    ].map(({ Key, VersionId }) => ({ Key: Key!, VersionId }));
+    ].map(({ Key, VersionId }) => ({
+      Key: Key!,
+      VersionId,
+    }));
 
-    if (objects.length > 0) {
+    const hasObjects = objects.length > 0;
+
+    if (hasObjects) {
       await s3.send(new DeleteObjectsCommand({
         Bucket: bucket,
         Delete: { Objects: objects },
@@ -49,7 +59,7 @@ const deleteBucket = async (s3: S3Client, bucket: string) => {
   console.log(`Deployment bucket ${bucket} deleted.`);
 };
 
-const deleteStack = async (env?: Env) => {
+const deleteStack = async (env?: Env): Promise<void> => {
   const config = getConfig(env);
 
   const {
@@ -71,13 +81,18 @@ const deleteStack = async (env?: Env) => {
   try {
     await deleteBucket(s3, bucket);
   } catch (err) {
-    if ((err as { name?: string }).name !== 'NoSuchBucket') throw err;
+    const isMissingBucket = (err as { name?: string }).name === 'NoSuchBucket';
+
+    if (!isMissingBucket) throw err;
   }
 
   console.log(`Deleting stack ${stackName}...`);
 
   await cfn.send(new DeleteStackCommand({ StackName: stackName }));
-  await waitUntilStackDeleteComplete({ client: cfn, maxWaitTime: 600 }, { StackName: stackName });
+  await waitUntilStackDeleteComplete({
+    client: cfn,
+    maxWaitTime: 600,
+  }, { StackName: stackName });
 
   console.log(`Stack ${stackName} deleted.`);
 };

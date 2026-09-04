@@ -2,6 +2,7 @@
 
 import * as actualCloudFormation from '@aws-sdk/client-cloudformation';
 import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';
+
 import info from './info';
 
 const cloudFormationClientMock = mock();
@@ -32,7 +33,10 @@ describe('info()', () => {
         StackName:   'my-svc-v1-test',
         StackStatus: 'UPDATE_COMPLETE',
         Outputs: [
-          { OutputKey: 'ApiEndpoint', OutputValue: 'https://abc.execute-api.us-east-1.amazonaws.com/test/' },
+          {
+            OutputKey: 'ApiEndpoint',
+            OutputValue: 'https://abc.execute-api.us-east-1.amazonaws.com/test/',
+          },
         ],
       }],
     });
@@ -50,9 +54,9 @@ describe('info()', () => {
   it('prints stack info without outputs section when none exist', async () => {
     mockSend.mockResolvedValue({
       Stacks: [{
+        Outputs:     [],
         StackName:   'my-svc-v1-test',
         StackStatus: 'CREATE_COMPLETE',
-        Outputs:     [],
       }],
     });
 
@@ -76,12 +80,18 @@ describe('info()', () => {
   });
 
   it('sets AWS_PROFILE from config', async () => {
-    mockSend.mockResolvedValue({ Stacks: [{ StackName: 'x', StackStatus: 'CREATE_COMPLETE', Outputs: [] }] });
+    mockSend.mockResolvedValue({
+      Stacks: [{
+        Outputs: [],
+        StackName: 'x',
+        StackStatus: 'CREATE_COMPLETE',
+      }],
+    });
     spyOn(console, 'log').mockReturnValue(undefined);
 
-    // Simulate getDeploymentMeta returning a profile by patching env
-    // (profile is only set when aws.profile is in config — this verifies the
-    // env var is applied; AWS_PROFILE is already unset by beforeEach)
+    /* Simulate getDeploymentMeta returning a profile by patching env */
+    /* (profile is only set when aws.profile is in config — this verifies the */
+    /* env var is applied; AWS_PROFILE is already unset by beforeEach) */
     await info('dev');
 
     expect(process.env.AWS_PROFILE).toBe('default');

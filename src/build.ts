@@ -1,3 +1,7 @@
+/**
+ * @file Builds the CloudFormation template for a `@kravc/dos` service.
+ */
+
 'use strict';
 
 import { type Config } from './getConfig';
@@ -20,7 +24,7 @@ const DEFAULT_DYNAMO_ACTIONS = [
   'dynamodb:DeleteItem',
 ];
 
-const build = (config: Config) => {
+const build = (config: Config): Record<string, unknown> => {
   const env = process.env.NODE_APP_INSTANCE || DEFAULT_ENV;
   const nodeEnv = process.env.NODE_ENV || DEFAULT_NODE_ENV;
 
@@ -35,7 +39,7 @@ const build = (config: Config) => {
   const timeout = serverless.timeout ?? DEFAULT_TIMEOUT;
   const memorySize = serverless.memorySize ?? DEFAULT_MEMORY;
 
-  // NOTE: IAM statements
+  /* NOTE: IAM statements */
   const iamStatements: object[] = [
     {
       Effect: 'Allow',
@@ -51,17 +55,17 @@ const build = (config: Config) => {
       ],
     },
     {
+      Resource: '*',
       Effect: 'Allow',
       Action: [
         'lambda:InvokeFunction',
         'lambda:InvokeAsync',
         'lambda:Invoke'
       ],
-      Resource: '*',
     },
   ];
 
-  // NOTE: DynamoDB table
+  /* NOTE: DynamoDB table */
   if (config.dynamodb) {
     const tableName = `${config.dynamodb.name ?? DEFAULT_TABLE}-${env}`;
 
@@ -86,10 +90,10 @@ const build = (config: Config) => {
     iamStatements.push(...serverless.iamRoleStatements);
   }
 
-  // NOTE: Lambda environment
+  /* NOTE: Lambda environment */
   const environment: Record<string, string> = {
-    NODE_ENV: nodeEnv,
     NODE_PATH: './',
+    NODE_ENV: nodeEnv,
     NODE_APP_INSTANCE: env,
     ...(serverless.environment ?? {}),
   };
@@ -107,21 +111,21 @@ const build = (config: Config) => {
   const operationMethods: Record<string, object> = {};
 
   for (const method of GATEWAY_METHODS) {
-    const methodTitle = method[0] + method.slice(1).toLowerCase();
+    const methodTitle = method.charAt(0) + method.slice(1).toLowerCase();
     const id = `Operation${methodTitle}Method`;
 
     operationMethods[id] = {
       Type: 'AWS::ApiGateway::Method',
       Properties: {
-        RestApiId: { Ref: 'RestApi' },
-        ResourceId: { Ref: 'OperationResource' },
         HttpMethod: method,
         AuthorizationType: 'NONE',
+        RestApiId: { Ref: 'RestApi' },
+        ResourceId: { Ref: 'OperationResource' },
         RequestValidatorId: { Ref: 'ApiGatewayRequestValidator' },
         RequestParameters: { 'method.request.path.operationId': true },
         Integration: {
-          Uri: integrationUri,
           Type: 'AWS_PROXY',
+          Uri: integrationUri,
           IntegrationHttpMethod: 'POST',
         },
       },
@@ -137,47 +141,25 @@ const build = (config: Config) => {
     AWSTemplateFormatVersion: '2010-09-09',
     Description: `${serviceName} (${env})`,
 
-    Resources: {
-      LambdaRole: {
-        Type: 'AWS::IAM::Role',
-        Properties: {
-          RoleName: { 'Fn::Sub': `${serviceName}-${env}-\${AWS::Region}-lambdaRole` },
-          AssumeRolePolicyDocument: {
-            Version: '2012-10-17',
-            Statement: [{
-              Effect: 'Allow',
-              Action: 'sts:AssumeRole',
-              Principal: { Service: 'lambda.amazonaws.com' },
-            }],
-          },
-          Policies: [{
-            PolicyName: `${serviceName}-${env}-lambda`,
-            PolicyDocument: { Version: '2012-10-17', Statement: iamStatements },
-          }],
-        },
+    Outputs: {
+      FunctionName: {
+        Value: functionName,
+        Description: 'Lambda function name',
       },
+      FunctionArn: {
+        Description: 'Lambda function ARN',
+        Value: { 'Fn::GetAtt': ['ApiFunction', 'Arn'] },
+      },
+      ApiEndpoint: {
+        Description: 'API Gateway endpoint URL',
+        Value: { 'Fn::Sub': `https://\${RestApi}.execute-api.\${AWS::Region}.amazonaws.com/${env}/` },
+      },
+    },
 
+    Resources: {
       ApiLogGroup: {
         Type: 'AWS::Logs::LogGroup',
         Properties: { LogGroupName: `/aws/lambda/${functionName}` },
-      },
-
-      ApiFunction: {
-        Type: 'AWS::Lambda::Function',
-        DependsOn: 'ApiLogGroup',
-        Properties: {
-          Handler: 'index.handler',
-          Runtime: DEFAULT_RUNTIME,
-          Timeout: timeout,
-          MemorySize: memorySize,
-          FunctionName: functionName,
-          Code: {
-            S3Key: 'function.zip',
-            S3Bucket: 'DEPLOYMENT_BUCKET_PLACEHOLDER',
-          },
-          Environment: { Variables: environment },
-          Role: { 'Fn::GetAtt': ['LambdaRole', 'Arn'] },
-        },
       },
 
       RestApi: {
@@ -188,36 +170,76 @@ const build = (config: Config) => {
         },
       },
 
-      ApiGatewayRequestValidator: {
-        Type: 'AWS::ApiGateway::RequestValidator',
-        Properties: {
-          Name: `${serviceName}-${env} | Validate request body and querystring parameters`,
-          RestApiId: { Ref: 'RestApi' },
-          ValidateRequestBody: true,
-          ValidateRequestParameters: true,
-        },
-      },
-
       OperationResource: {
         Type: 'AWS::ApiGateway::Resource',
         Properties: {
-          ParentId: { 'Fn::GetAtt': ['RestApi', 'RootResourceId'] },
           PathPart: '{operationId}',
           RestApiId: { Ref: 'RestApi' },
+          ParentId: { 'Fn::GetAtt': ['RestApi', 'RootResourceId'] },
+        },
+      },
+
+      ApiGatewayRequestValidator: {
+        Type: 'AWS::ApiGateway::RequestValidator',
+        Properties: {
+          ValidateRequestBody: true,
+          RestApiId: { Ref: 'RestApi' },
+          ValidateRequestParameters: true,
+          Name: `${serviceName}-${env} | Validate request body and querystring parameters`,
         },
       },
 
       RootGetMethod: {
         Type: 'AWS::ApiGateway::Method',
         Properties: {
-          RestApiId: { Ref: 'RestApi' },
-          ResourceId: { 'Fn::GetAtt': ['RestApi', 'RootResourceId'] },
           HttpMethod: 'GET',
           AuthorizationType: 'NONE',
+          RestApiId: { Ref: 'RestApi' },
+          ResourceId: { 'Fn::GetAtt': ['RestApi', 'RootResourceId'] },
           Integration: {
-            Uri: integrationUri,
             Type: 'AWS_PROXY',
+            Uri: integrationUri,
             IntegrationHttpMethod: 'POST',
+          },
+        },
+      },
+
+      ApiFunction: {
+        DependsOn: 'ApiLogGroup',
+        Type: 'AWS::Lambda::Function',
+        Properties: {
+          Timeout: timeout,
+          MemorySize: memorySize,
+          Handler: 'index.handler',
+          Runtime: DEFAULT_RUNTIME,
+          FunctionName: functionName,
+          Environment: { Variables: environment },
+          Role: { 'Fn::GetAtt': ['LambdaRole', 'Arn'] },
+          Code: {
+            S3Key: 'function.zip',
+            S3Bucket: 'DEPLOYMENT_BUCKET_PLACEHOLDER',
+          },
+        },
+      },
+
+      LambdaRole: {
+        Type: 'AWS::IAM::Role',
+        Properties: {
+          RoleName: { 'Fn::Sub': `${serviceName}-${env}-\${AWS::Region}-lambdaRole` },
+          Policies: [{
+            PolicyName: `${serviceName}-${env}-lambda`,
+            PolicyDocument: {
+              Version: '2012-10-17',
+              Statement: iamStatements,
+            },
+          }],
+          AssumeRolePolicyDocument: {
+            Version: '2012-10-17',
+            Statement: [{
+              Effect: 'Allow',
+              Action: 'sts:AssumeRole',
+              Principal: { Service: 'lambda.amazonaws.com' },
+            }],
           },
         },
       },
@@ -225,16 +247,16 @@ const build = (config: Config) => {
       ...operationMethods,
 
       ApiDeployment: {
-        Type: 'AWS::ApiGateway::Deployment',
         DependsOn: deploymentDependsOn,
+        Type: 'AWS::ApiGateway::Deployment',
         Properties: { RestApiId: { Ref: 'RestApi' } },
       },
 
       ApiStage: {
         Type: 'AWS::ApiGateway::Stage',
         Properties: {
-          RestApiId: { Ref: 'RestApi' },
           StageName: env,
+          RestApiId: { Ref: 'RestApi' },
           DeploymentId: { Ref: 'ApiDeployment' },
         },
       },
@@ -244,24 +266,9 @@ const build = (config: Config) => {
         Properties: {
           Action: 'lambda:InvokeFunction',
           Principal: 'apigateway.amazonaws.com',
-          SourceArn: { 'Fn::Sub': 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${RestApi}/*/*' },
           FunctionName: { 'Fn::GetAtt': ['ApiFunction', 'Arn'] },
+          SourceArn: { 'Fn::Sub': 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${RestApi}/*/*' },
         },
-      },
-    },
-
-    Outputs: {
-      ApiEndpoint: {
-        Description: 'API Gateway endpoint URL',
-        Value: { 'Fn::Sub': `https://\${RestApi}.execute-api.\${AWS::Region}.amazonaws.com/${env}/` },
-      },
-      FunctionName: {
-        Description: 'Lambda function name',
-        Value: functionName,
-      },
-      FunctionArn: {
-        Description: 'Lambda function ARN',
-        Value: { 'Fn::GetAtt': ['ApiFunction', 'Arn'] },
       },
     },
   };

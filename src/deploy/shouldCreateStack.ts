@@ -1,3 +1,7 @@
+/**
+ * @file Determines whether to CREATE or UPDATE the CloudFormation stack.
+ */
+
 'use strict';
 
 import {
@@ -19,7 +23,7 @@ const shouldCreateStack = async (
 
   }
 
-  const stack = result.Stacks?.[0];
+  const [stack] = result.Stacks ?? [];
   const shouldCreate = !stack || stack.StackStatus === 'REVIEW_IN_PROGRESS';
 
   return shouldCreate;

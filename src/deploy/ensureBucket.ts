@@ -1,3 +1,7 @@
+/**
+ * @file Creates the deployment S3 bucket if it does not already exist.
+ */
+
 'use strict';
 
 import {
@@ -7,9 +11,10 @@ import {
   type BucketLocationConstraint,
 } from '@aws-sdk/client-s3';
 
-const ensureBucket = async (s3: S3Client, bucket: string, region: string | undefined) => {
+const ensureBucket = async (s3: S3Client, bucket: string, region: string | undefined): Promise<void> => {
   try {
     await s3.send(new HeadBucketCommand({ Bucket: bucket }));
+
     return;
 
   } catch {

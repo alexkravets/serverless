@@ -1,9 +1,10 @@
 'use strict';
 
-import * as childProcess from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as childProcess from 'child_process';
 import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';
+
 import createZip from './createZip';
 
 const archiverMock = mock();
@@ -29,13 +30,15 @@ beforeEach(() => {
   spyOn(fs, 'rmSync').mockReturnValue(undefined);
   spyOn(console, 'log').mockReturnValue(undefined);
 
-  // NOTE: capture the write stream's close listener so the mocked
-  //       archive.finalize() can complete the zip promise:
+  /* NOTE: capture the write stream's close listener so the mocked */
+  /* archive.finalize() can complete the zip promise: */
   let onClose: (() => void) | undefined;
 
   spyOn(fs, 'createWriteStream').mockReturnValue({
     on: (event: string, listener: () => void) => {
-      if (event === 'close') onClose = listener;
+      const isCloseEvent = event === 'close';
+
+      if (isCloseEvent) onClose = listener;
     },
   } as unknown as fs.WriteStream);
 
@@ -60,11 +63,16 @@ describe('createZip()', () => {
     const commands = execSyncSpy.mock.calls.map(([command]) => command);
     expect(commands).toEqual(['npm run build', 'npm prune --omit=dev']);
 
-    const [, pruneOptions] = execSyncSpy.mock.calls[1];
-    expect(pruneOptions).toEqual({ cwd: TMP_DIR, stdio: 'inherit' });
+    const [, pruneCall] = execSyncSpy.mock.calls;
+    const [, pruneOptions] = pruneCall;
+    expect(pruneOptions).toEqual({
+      cwd: TMP_DIR,
+      stdio: 'inherit',
+    });
 
-    // NOTE: npm prune needs the copied node_modules in place:
-    const [, , cpOptions] = cpSyncSpy.mock.calls[0] as unknown as [string, string, fs.CopySyncOptions];
+    /* NOTE: npm prune needs the copied node_modules in place: */
+    const [cpCall] = cpSyncSpy.mock.calls;
+    const [, , cpOptions] = cpCall as unknown as [string, string, fs.CopySyncOptions];
     const filter = cpOptions.filter as (source: string) => boolean;
     expect(filter(path.join(process.cwd(), 'node_modules'))).toBe(true);
   });
@@ -77,11 +85,16 @@ describe('createZip()', () => {
     const commands = execSyncSpy.mock.calls.map(([command]) => command);
     expect(commands).toEqual(['bun run build', 'bun install --production']);
 
-    const [, installOptions] = execSyncSpy.mock.calls[1];
-    expect(installOptions).toEqual({ cwd: TMP_DIR, stdio: 'inherit' });
+    const [, installCall] = execSyncSpy.mock.calls;
+    const [, installOptions] = installCall;
+    expect(installOptions).toEqual({
+      cwd: TMP_DIR,
+      stdio: 'inherit',
+    });
 
-    // NOTE: bun reinstalls from bun.lock, so node_modules is not copied:
-    const [, , cpOptions] = cpSyncSpy.mock.calls[0] as unknown as [string, string, fs.CopySyncOptions];
+    /* NOTE: bun reinstalls from bun.lock, so node_modules is not copied: */
+    const [cpCall] = cpSyncSpy.mock.calls;
+    const [, , cpOptions] = cpCall as unknown as [string, string, fs.CopySyncOptions];
     const filter = cpOptions.filter as (source: string) => boolean;
     expect(filter(path.join(process.cwd(), 'node_modules'))).toBe(false);
     expect(filter(path.join(process.cwd(), 'build'))).toBe(true);
@@ -94,6 +107,9 @@ describe('createZip()', () => {
 
     await expect(createZip('my-svc')).rejects.toThrow('build failed');
 
-    expect(fs.rmSync).toHaveBeenCalledWith(TMP_DIR, { recursive: true, force: true });
+    expect(fs.rmSync).toHaveBeenCalledWith(TMP_DIR, {
+      force: true,
+      recursive: true,
+    });
   });
 });

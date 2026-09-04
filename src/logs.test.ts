@@ -2,6 +2,7 @@
 
 import * as actualCloudWatchLogs from '@aws-sdk/client-cloudwatch-logs';
 import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';
+
 import logs from './logs';
 import type { Config } from './getConfig';
 import type { DeploymentMeta } from './getDeploymentMeta';
@@ -36,8 +37,8 @@ beforeEach(() => {
   getConfig.mockReturnValue({} as unknown as Config);
 
   getDeploymentMeta.mockReturnValue({
-    region: 'us-east-1',
     profile: undefined,
+    region: 'us-east-1',
     stackName: 'my-stack',
   } as DeploymentMeta);
 });
@@ -46,14 +47,20 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-// NOTE: tests use nextToken on resolved calls to keep the loop polling without
-// hitting the setTimeout delay, allowing tests to run synchronously.
+/* NOTE: tests use nextToken on resolved calls to keep the loop polling */
+/* without hitting the setTimeout delay, allowing tests to run synchronously. */
 
 describe('logs()', () => {
   it('tails and prints log events with ISO timestamps', async () => {
     const ts = new Date('2024-01-01T00:00:00Z').getTime();
     mockSend
-      .mockResolvedValueOnce({ events: [{ timestamp: ts, message: 'lambda started\n' }], nextToken: 'tok' })
+      .mockResolvedValueOnce({
+        nextToken: 'tok',
+        events: [{
+          timestamp: ts,
+          message: 'lambda started\n',
+        }],
+      })
       .mockRejectedValueOnce(new Error('stop'));
 
     const consoleSpy = spyOn(console, 'log').mockReturnValue(undefined);
@@ -69,8 +76,20 @@ describe('logs()', () => {
 
   it('continues polling while nextToken is returned', async () => {
     mockSend
-      .mockResolvedValueOnce({ events: [{ timestamp: 1000, message: 'first' }],  nextToken: 'tok-1' })
-      .mockResolvedValueOnce({ events: [{ timestamp: 2000, message: 'second' }], nextToken: 'tok-2' })
+      .mockResolvedValueOnce({
+        nextToken: 'tok-1',
+        events: [{
+          timestamp: 1000,
+          message: 'first',
+        }],
+      })
+      .mockResolvedValueOnce({
+        nextToken: 'tok-2',
+        events: [{
+          timestamp: 2000,
+          message: 'second',
+        }],
+      })
       .mockRejectedValueOnce(new Error('stop'));
 
     const consoleSpy = spyOn(console, 'log').mockReturnValue(undefined);
@@ -111,16 +130,22 @@ describe('logs()', () => {
   });
 
   it('sleeps and advances startTime by lastEventTime when events were received', async () => {
-    // Instead of fake timers (which can be sensitive to scheduling order),
-    // make setTimeout resolve immediately so the polling loop continues.
+    /* Instead of fake timers (which can be sensitive to scheduling order), */
+    /* make setTimeout resolve immediately so the polling loop continues. */
     const setTimeoutSpy = spyOn(globalThis, 'setTimeout').mockImplementation(((cb: () => void) => {
       cb();
+
       return 0 as unknown as ReturnType<typeof setTimeout>;
     }) as unknown as typeof setTimeout);
 
     try {
       mockSend
-        .mockResolvedValueOnce({ events: [{ timestamp: 1000, message: 'no token\n' }] })
+        .mockResolvedValueOnce({
+          events: [{
+            timestamp: 1000,
+            message: 'no token\n',
+          }],
+        })
         .mockRejectedValueOnce(new Error('stop'));
 
       const consoleSpy = spyOn(console, 'log').mockReturnValue(undefined);
@@ -139,6 +164,7 @@ describe('logs()', () => {
   it('sleeps and falls back to Date.now() - 1s when no events have been received', async () => {
     const setTimeoutSpy = spyOn(globalThis, 'setTimeout').mockImplementation(((cb: () => void) => {
       cb();
+
       return 0 as unknown as ReturnType<typeof setTimeout>;
     }) as unknown as typeof setTimeout);
 
@@ -171,8 +197,11 @@ describe('logs()', () => {
     mockSend
       .mockResolvedValueOnce({ nextToken: 'tok-1' })
       .mockResolvedValueOnce({
-        events: [{ timestamp: undefined, message: undefined }],
         nextToken: 'tok-2',
+        events: [{
+          message: undefined,
+          timestamp: undefined,
+        }],
       })
       .mockRejectedValueOnce(new Error('stop'));
 
@@ -188,12 +217,15 @@ describe('logs()', () => {
   it('sets AWS_PROFILE when profile is present', async () => {
     getDeploymentMeta.mockReturnValueOnce({
       region: 'us-east-1',
-      profile: 'profile-123',
       stackName: 'my-stack',
+      profile: 'profile-123',
     } as DeploymentMeta);
 
     mockSend
-      .mockResolvedValueOnce({ events: [], nextToken: 'tok' })
+      .mockResolvedValueOnce({
+        events: [],
+        nextToken: 'tok',
+      })
       .mockRejectedValueOnce(new Error('stop'));
 
     spyOn(console, 'log').mockReturnValue(undefined);
@@ -205,7 +237,10 @@ describe('logs()', () => {
 
   it('does not set AWS_PROFILE when profile is undefined', async () => {
     mockSend
-      .mockResolvedValueOnce({ events: [], nextToken: 'tok' })
+      .mockResolvedValueOnce({
+        events: [],
+        nextToken: 'tok',
+      })
       .mockRejectedValueOnce(new Error('stop'));
 
     spyOn(console, 'log').mockReturnValue(undefined);

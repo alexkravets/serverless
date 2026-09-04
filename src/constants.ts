@@ -1,9 +1,16 @@
+/**
+ * @file Shared constants used to build the CloudFormation template.
+ */
+
 'use strict';
 
 const ROOT_PATH = process.cwd();
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const pkg = require(`${ROOT_PATH}/package.json`) as { name: string; version: string };
+const pkg = require(`${ROOT_PATH}/package.json`) as {
+  name: string;
+  version: string;
+};
 
 const [MAJOR_VERSION] = pkg.version.split('.');
 const DEFAULT_SERVICE = pkg.name.replace('@', '').replace('/', '-') + `-v${MAJOR_VERSION}`;

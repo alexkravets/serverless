@@ -1,10 +1,17 @@
+/**
+ * @file Polls CloudWatch Logs for a deployed function and streams to stdout.
+ */
+
 'use strict';
 
 import { CloudWatchLogsClient, FilterLogEventsCommand } from '@aws-sdk/client-cloudwatch-logs';
-import getDeploymentMeta from './getDeploymentMeta';
+
 import getConfig, { type Env } from './getConfig';
+import getDeploymentMeta from './getDeploymentMeta';
 
 const POLL_INTERVAL_MS = 2000;
+const ONE_MINUTE_MS = 60_000;
+const ONE_SECOND_MS = 1000;
 
 const _getLogs = async (logs: CloudWatchLogsClient, command: FilterLogEventsCommand, logGroupName: string) => {
   let result;
@@ -13,7 +20,11 @@ const _getLogs = async (logs: CloudWatchLogsClient, command: FilterLogEventsComm
     result = await logs.send(command);
 
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
+    const isError = err instanceof Error;
+
+    const message = isError
+      ? err.message
+      : String(err);
 
     const isResourceNotFoundException = message.includes('ResourceNotFoundException');
 
@@ -28,7 +39,7 @@ const _getLogs = async (logs: CloudWatchLogsClient, command: FilterLogEventsComm
   return result;
 };
 
-const logs = async (env?: Env) => {
+const logs = async (env?: Env): Promise<void> => {
   const config = getConfig(env);
 
   const {
@@ -48,16 +59,16 @@ const logs = async (env?: Env) => {
 
   let nextToken: string | undefined;
 
-  // NOTE: start from last 1 minute:
-  let startTime = Date.now() - 60_000;
+  /* NOTE: start from last 1 minute: */
+  let startTime = Date.now() - ONE_MINUTE_MS;
   let lastEventTime: number | undefined;
 
   while (true) {
     const command = new FilterLogEventsCommand({
-      interleaved: true,
       startTime,
       nextToken,
       logGroupName,
+      interleaved: true,
     });
 
     const result = await _getLogs(logs, command, logGroupName);
@@ -69,26 +80,26 @@ const logs = async (env?: Env) => {
 
       console.log(`${ts}  ${msg}`);
 
-      // NOTE: track the latest event timestamp so startTime can advance
-      //       precisely on the next poll, preventing missed events between polls:
+      /* NOTE: track the latest event timestamp so startTime can advance */
+      /* precisely on the next poll, preventing missed events between polls: */
       const hasTimestamp = event.timestamp && (!lastEventTime || event.timestamp > lastEventTime);
 
-      if (hasTimestamp) {
-        lastEventTime = event.timestamp;
-      }
+      lastEventTime = hasTimestamp
+        ? event.timestamp
+        : lastEventTime;
     }
 
     if (result.nextToken) {
-      // NOTE: keep paginating within the same time window:
+      /* NOTE: keep paginating within the same time window: */
       nextToken = result.nextToken;
     } else {
       nextToken = undefined;
 
-      // NOTE: advance startTime to just after the last seen event; fall back
-      //       to Date.now() - 1s when no events have been received yet:
+      /* NOTE: advance startTime to just after the last seen event; fall back */
+      /* to Date.now() - 1s when no events have been received yet: */
       startTime = lastEventTime
         ? lastEventTime + 1
-        : Date.now() - 1000;
+        : Date.now() - ONE_SECOND_MS;
 
       await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS));
     }

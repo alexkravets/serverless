@@ -1,8 +1,9 @@
 'use strict';
 
 import * as fs from 'fs';
-import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';
 import type { S3Client } from '@aws-sdk/client-s3';
+import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';
+
 import uploadZip from './uploadZip';
 
 let mockSend: ReturnType<typeof mock>;
@@ -28,7 +29,7 @@ describe('uploadZip()', () => {
     expect(mockSend).toHaveBeenCalledTimes(1);
     expect(key).toMatch(/^\d+\.zip$/);
 
-    const command = mockSend.mock.calls[0][0];
+    const [[command]] = mockSend.mock.calls;
     expect(command.input.Bucket).toBe(bucket);
 
     expect(fs.createReadStream).toHaveBeenCalledWith(zipPath);

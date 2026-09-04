@@ -2,6 +2,7 @@
 
 import * as actualCloudFormation from '@aws-sdk/client-cloudformation';
 import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';
+
 import info from './info';
 import type { Config } from './getConfig';
 import type { DeploymentMeta } from './getDeploymentMeta';
@@ -38,8 +39,8 @@ beforeEach(() => {
 
   getDeploymentMeta.mockReturnValue({
     region: 'us-east-1',
-    profile: 'profile-123',
     stackName: 'my-stack',
+    profile: 'profile-123',
   } as DeploymentMeta);
 });
 
@@ -51,9 +52,9 @@ describe('info() - profile branch', () => {
   it('sets AWS_PROFILE when profile is present', async () => {
     mockSend.mockResolvedValue({
       Stacks: [{
+        Outputs: [],
         StackName: 'my-stack',
         StackStatus: 'CREATE_COMPLETE',
-        Outputs: [],
       }],
     });
 
@@ -65,16 +66,16 @@ describe('info() - profile branch', () => {
 
   it('does not set AWS_PROFILE when profile is undefined', async () => {
     getDeploymentMeta.mockReturnValueOnce({
-      region: 'us-east-1',
       profile: undefined,
+      region: 'us-east-1',
       stackName: 'my-stack',
     } as DeploymentMeta);
 
     mockSend.mockResolvedValue({
       Stacks: [{
+        Outputs: [],
         StackName: 'my-stack',
         StackStatus: 'CREATE_COMPLETE',
-        Outputs: [],
       }],
     });
 

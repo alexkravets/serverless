@@ -1,3 +1,7 @@
+/**
+ * @file Loads environment-specific config via the `config` package.
+ */
+
 'use strict';
 
 import { DEFAULT_ENV, DEFAULT_NODE_ENV } from './constants';
@@ -8,24 +12,24 @@ export interface DynamoTableConfig {
 }
 
 export interface Config {
+  dynamodb?: DynamoTableConfig;
   aws?: {
     region?: string;
     profile?: string;
   };
   serverless?: {
+    custom?: object;
     service?: string;
-    environment?: Record<string, string>;
-    iamRoleStatements?: object[];
     timeout?: number;
     memorySize?: number;
-    custom?: object;
+    iamRoleStatements?: object[];
+    environment?: Record<string, string>;
   };
-  dynamodb?: DynamoTableConfig;
 }
 
 export type Env = 'dev' | 'stg' | 'prd';
 
-const getConfig = (env: Env = DEFAULT_ENV) => {
+const getConfig = (env: Env = DEFAULT_ENV): Config => {
   process.env.NODE_ENV = DEFAULT_NODE_ENV;
   process.env.NODE_APP_INSTANCE = env;
 

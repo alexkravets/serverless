@@ -1,8 +1,9 @@
 'use strict';
 
 import * as actualCloudFormation from '@aws-sdk/client-cloudformation';
-import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';
 import type { CloudFormationClient } from '@aws-sdk/client-cloudformation';
+import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';
+
 import deployStack from './deployStack';
 
 const waitUntilChangeSetCreateComplete = mock();
@@ -12,9 +13,9 @@ const shouldCreateStack = mock();
 
 mock.module('@aws-sdk/client-cloudformation', () => ({
   ...actualCloudFormation,
-  waitUntilChangeSetCreateComplete,
   waitUntilStackCreateComplete,
   waitUntilStackUpdateComplete,
+  waitUntilChangeSetCreateComplete,
 }));
 
 mock.module('./shouldCreateStack', () => ({
@@ -27,9 +28,18 @@ let mockSend: ReturnType<typeof mock>;
 beforeEach(() => {
   jest.clearAllMocks();
   mockSend = mock();
-  waitUntilChangeSetCreateComplete.mockResolvedValue({ state: 'SUCCESS', reason: '' } as never);
-  waitUntilStackCreateComplete.mockResolvedValue({ state: 'SUCCESS', reason: '' } as never);
-  waitUntilStackUpdateComplete.mockResolvedValue({ state: 'SUCCESS', reason: '' } as never);
+  waitUntilChangeSetCreateComplete.mockResolvedValue({
+    reason: '',
+    state: 'SUCCESS',
+  } as never);
+  waitUntilStackCreateComplete.mockResolvedValue({
+    reason: '',
+    state: 'SUCCESS',
+  } as never);
+  waitUntilStackUpdateComplete.mockResolvedValue({
+    reason: '',
+    state: 'SUCCESS',
+  } as never);
   spyOn(console, 'log').mockReturnValue(undefined);
 });
 
@@ -41,14 +51,14 @@ describe('deployStack()', () => {
   it('uses CREATE change set type on first deploy', async () => {
     shouldCreateStack.mockResolvedValueOnce(true);
     mockSend
-      .mockResolvedValueOnce({}) // CreateChangeSet
-      .mockResolvedValueOnce({}) // ExecuteChangeSet
-      .mockResolvedValueOnce({ Stacks: [{ Outputs: [] }] }); // DescribeStacks
+      .mockResolvedValueOnce({}) /* CreateChangeSet */
+      .mockResolvedValueOnce({}) /* ExecuteChangeSet */
+      .mockResolvedValueOnce({ Stacks: [{ Outputs: [] }] }); /* DescribeStacks */
 
     const cfn = { send: mockSend } as unknown as CloudFormationClient;
     await deployStack(cfn, 'my-stack', {});
 
-    const createCommand = mockSend.mock.calls[0][0];
+    const [[createCommand]] = mockSend.mock.calls;
     expect(createCommand.input.ChangeSetType).toBe('CREATE');
     expect(waitUntilStackCreateComplete).toHaveBeenCalled();
     expect(waitUntilStackUpdateComplete).not.toHaveBeenCalled();
@@ -64,7 +74,7 @@ describe('deployStack()', () => {
     const cfn = { send: mockSend } as unknown as CloudFormationClient;
     await deployStack(cfn, 'my-stack', {});
 
-    const createCommand = mockSend.mock.calls[0][0];
+    const [[createCommand]] = mockSend.mock.calls;
     expect(createCommand.input.ChangeSetType).toBe('UPDATE');
     expect(waitUntilStackUpdateComplete).toHaveBeenCalled();
     expect(waitUntilStackCreateComplete).not.toHaveBeenCalled();
@@ -78,7 +88,10 @@ describe('deployStack()', () => {
       .mockResolvedValueOnce({
         Stacks: [{
           Outputs: [
-            { OutputKey: 'ApiEndpoint', OutputValue: 'https://abc.execute-api.us-east-1.amazonaws.com/dev/' },
+            {
+              OutputKey: 'ApiEndpoint',
+              OutputValue: 'https://abc.execute-api.us-east-1.amazonaws.com/dev/',
+            },
           ],
         }],
       });
@@ -94,11 +107,11 @@ describe('deployStack()', () => {
     waitUntilChangeSetCreateComplete.mockRejectedValueOnce(new Error('waiter failed'));
 
     mockSend
-      .mockResolvedValueOnce({}) // CreateChangeSet
-      .mockResolvedValueOnce({ StatusReason: 'The submitted information didn\'t contain changes.' }) // DescribeChangeSet
-      .mockResolvedValueOnce({}) // DeleteChangeSet
-      .mockResolvedValueOnce({}) // ExecuteChangeSet (called after _waitForChangeSet returns)
-      .mockResolvedValueOnce({ Stacks: [{ Outputs: [] }] }); // DescribeStacks
+      .mockResolvedValueOnce({}) /* CreateChangeSet */
+      .mockResolvedValueOnce({ StatusReason: 'The submitted information didn\'t contain changes.' }) /* DescribeChangeSet */
+      .mockResolvedValueOnce({}) /* DeleteChangeSet */
+      .mockResolvedValueOnce({}) /* ExecuteChangeSet (called after _waitForChangeSet returns) */
+      .mockResolvedValueOnce({ Stacks: [{ Outputs: [] }] }); /* DescribeStacks */
 
     const cfn = { send: mockSend } as unknown as CloudFormationClient;
     await deployStack(cfn, 'my-stack', {});
@@ -111,8 +124,8 @@ describe('deployStack()', () => {
     waitUntilChangeSetCreateComplete.mockRejectedValueOnce(new Error('waiter failed'));
 
     mockSend
-      .mockResolvedValueOnce({}) // CreateChangeSet
-      .mockResolvedValueOnce({ StatusReason: 'Template format error: unexpected property.' }); // DescribeChangeSet
+      .mockResolvedValueOnce({}) /* CreateChangeSet */
+      .mockResolvedValueOnce({ StatusReason: 'Template format error: unexpected property.' }); /* DescribeChangeSet */
 
     const cfn = { send: mockSend } as unknown as CloudFormationClient;
 
@@ -125,8 +138,8 @@ describe('deployStack()', () => {
     waitUntilChangeSetCreateComplete.mockRejectedValueOnce(new Error('waiter failed'));
 
     mockSend
-      .mockResolvedValueOnce({}) // CreateChangeSet
-      .mockResolvedValueOnce({}); // DescribeChangeSet (no StatusReason)
+      .mockResolvedValueOnce({}) /* CreateChangeSet */
+      .mockResolvedValueOnce({}); /* DescribeChangeSet (no StatusReason) */
 
     const cfn = { send: mockSend } as unknown as CloudFormationClient;
 
@@ -138,9 +151,9 @@ describe('deployStack()', () => {
     shouldCreateStack.mockResolvedValueOnce(false);
 
     mockSend
-      .mockResolvedValueOnce({}) // CreateChangeSet
-      .mockResolvedValueOnce({}) // ExecuteChangeSet
-      .mockResolvedValueOnce({ Stacks: [{ Outputs: undefined }] }); // DescribeStacks
+      .mockResolvedValueOnce({}) /* CreateChangeSet */
+      .mockResolvedValueOnce({}) /* ExecuteChangeSet */
+      .mockResolvedValueOnce({ Stacks: [{ Outputs: undefined }] }); /* DescribeStacks */
 
     const cfn = { send: mockSend } as unknown as CloudFormationClient;
     await deployStack(cfn, 'my-stack', {});
@@ -158,7 +171,7 @@ describe('deployStack()', () => {
     const cfn = { send: mockSend } as unknown as CloudFormationClient;
     await deployStack(cfn, 'my-stack', {});
 
-    const createCommand = mockSend.mock.calls[0][0];
+    const [[createCommand]] = mockSend.mock.calls;
     expect(createCommand.input.Capabilities).toContain('CAPABILITY_IAM');
     expect(createCommand.input.Capabilities).toContain('CAPABILITY_NAMED_IAM');
   });

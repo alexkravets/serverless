@@ -1,6 +1,7 @@
 'use strict';
 
 import { beforeEach, describe, expect, it } from 'bun:test';
+
 import getDeploymentMeta from './getDeploymentMeta';
 import { DEFAULT_ENV, DEFAULT_SERVICE } from './constants';
 
@@ -12,8 +13,11 @@ describe('getDeploymentMeta()', () => {
 
   it('uses DEFAULT_ENV when NODE_APP_INSTANCE is missing and sets profile when required', () => {
     const meta = getDeploymentMeta({
-      aws: { region: 'us-east-1', profile: 'profile-1' },
       serverless: { service: 'dos' },
+      aws: {
+        region: 'us-east-1',
+        profile: 'profile-1',
+      },
     });
 
     expect(meta.stackName).toBe(`dos-${DEFAULT_ENV}`);
@@ -25,8 +29,11 @@ describe('getDeploymentMeta()', () => {
     process.env.GITHUB_ACTIONS = '1';
 
     const meta = getDeploymentMeta({
-      aws: { region: 'us-east-1', profile: 'profile-1' },
       serverless: { service: 'dos' },
+      aws: {
+        region: 'us-east-1',
+        profile: 'profile-1',
+      },
     });
 
     expect(meta.stackName).toBe(`dos-${DEFAULT_ENV}`);

@@ -1,10 +1,15 @@
+/**
+ * @file Prints CloudFormation stack outputs for a deployed environment.
+ */
+
 'use strict';
 
 import { CloudFormationClient, DescribeStacksCommand } from '@aws-sdk/client-cloudformation';
-import getDeploymentMeta from './getDeploymentMeta';
-import getConfig, { type Env } from './getConfig';
 
-const info = async (env?: Env) => {
+import getConfig, { type Env } from './getConfig';
+import getDeploymentMeta from './getDeploymentMeta';
+
+const info = async (env?: Env): Promise<void> => {
   const config = getConfig(env);
 
   const {
@@ -20,10 +25,11 @@ const info = async (env?: Env) => {
   const cfn = new CloudFormationClient({ region });
 
   const result = await cfn.send(new DescribeStacksCommand({ StackName: stackName }));
-  const stack = result.Stacks?.[0];
+  const [stack] = result.Stacks ?? [];
 
   if (!stack) {
     console.log(`Stack ${stackName} not found.`);
+
     return;
   }
 

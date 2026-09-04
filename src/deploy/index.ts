@@ -1,16 +1,21 @@
+/**
+ * @file Zips the project, uploads it to S3, and deploys the CFN stack.
+ */
+
 'use strict';
 
 import { S3Client } from '@aws-sdk/client-s3';
 import { CloudFormationClient } from '@aws-sdk/client-cloudformation';
+
 import createZip from './createZip';
 import uploadZip from './uploadZip';
 import deployStack from './deployStack';
 import ensureBucket from './ensureBucket';
 import createTemplate from './createTemplate';
-import getDeploymentMeta from '../getDeploymentMeta';
 import getConfig, { type Env } from '../getConfig';
+import getDeploymentMeta from '../getDeploymentMeta';
 
-const deploy = async (env?: Env) => {
+const deploy = async (env?: Env): Promise<void> => {
   const config = getConfig(env);
 
   const {

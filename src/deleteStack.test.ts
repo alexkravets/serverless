@@ -1,8 +1,9 @@
 'use strict';
 
-import * as actualCloudFormation from '@aws-sdk/client-cloudformation';
 import * as actualS3 from '@aws-sdk/client-s3';
+import * as actualCloudFormation from '@aws-sdk/client-cloudformation';
 import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';
+
 import deleteStack from './deleteStack';
 import type { Config } from './getConfig';
 import type { DeploymentMeta } from './getDeploymentMeta';
@@ -20,8 +21,8 @@ mock.module('@aws-sdk/client-s3', () => ({
 
 mock.module('@aws-sdk/client-cloudformation', () => ({
   ...actualCloudFormation,
-  CloudFormationClient: cloudFormationClientMock,
   waitUntilStackDeleteComplete,
+  CloudFormationClient: cloudFormationClientMock,
 }));
 
 mock.module('./getConfig', () => ({
@@ -51,8 +52,8 @@ beforeEach(() => {
   getConfig.mockReturnValue({} as unknown as Config);
 
   getDeploymentMeta.mockReturnValue({
-    region: 'us-east-1',
     profile: undefined,
+    region: 'us-east-1',
     stackName: 'my-stack',
   } as DeploymentMeta);
 
@@ -66,9 +67,16 @@ afterEach(() => {
 describe('deleteStack()', () => {
   it('empties bucket, deletes bucket, then deletes stack', async () => {
     mockS3Send
-      .mockResolvedValueOnce({ Versions: [{ Key: 'a', VersionId: 'v1' }], DeleteMarkers: [], IsTruncated: false })
-      .mockResolvedValueOnce({}) // DeleteObjectsCommand
-      .mockResolvedValueOnce({}); // DeleteBucketCommand
+      .mockResolvedValueOnce({
+        DeleteMarkers: [],
+        IsTruncated: false,
+        Versions: [{
+          Key: 'a',
+          VersionId: 'v1',
+        }],
+      })
+      .mockResolvedValueOnce({}) /* DeleteObjectsCommand */
+      .mockResolvedValueOnce({}); /* DeleteBucketCommand */
     mockCfnSend.mockResolvedValueOnce({});
 
     const consoleSpy = spyOn(console, 'log').mockReturnValue(undefined);
@@ -87,46 +95,56 @@ describe('deleteStack()', () => {
   it('paginates bucket versions across multiple pages', async () => {
     mockS3Send
       .mockResolvedValueOnce({
-        Versions: [{ Key: 'a', VersionId: 'v1' }],
         DeleteMarkers: [],
         IsTruncated: true,
         NextKeyMarker: 'a',
         NextVersionIdMarker: 'v1',
+        Versions: [{
+          Key: 'a',
+          VersionId: 'v1',
+        }],
       })
-      .mockResolvedValueOnce({}) // DeleteObjectsCommand (page 1)
+      .mockResolvedValueOnce({}) /* DeleteObjectsCommand (page 1) */
       .mockResolvedValueOnce({
-        Versions: [{ Key: 'b', VersionId: 'v2' }],
         DeleteMarkers: [],
         IsTruncated: false,
+        Versions: [{
+          Key: 'b',
+          VersionId: 'v2',
+        }],
       })
-      .mockResolvedValueOnce({}) // DeleteObjectsCommand (page 2)
-      .mockResolvedValueOnce({}); // DeleteBucketCommand
+      .mockResolvedValueOnce({}) /* DeleteObjectsCommand (page 2) */
+      .mockResolvedValueOnce({}); /* DeleteBucketCommand */
     mockCfnSend.mockResolvedValueOnce({});
 
     spyOn(console, 'log').mockReturnValue(undefined);
     await deleteStack('dev');
 
-    // 2x List + 2x DeleteObjects + 1x DeleteBucket = 5
+    /* 2x List + 2x DeleteObjects + 1x DeleteBucket = 5 */
     expect(mockS3Send).toHaveBeenCalledTimes(5);
   });
 
   it('skips DeleteObjects when page has no versions or delete markers', async () => {
     mockS3Send
-      .mockResolvedValueOnce({ Versions: [], DeleteMarkers: [], IsTruncated: false })
-      .mockResolvedValueOnce({}); // DeleteBucketCommand only
+      .mockResolvedValueOnce({
+        Versions: [],
+        DeleteMarkers: [],
+        IsTruncated: false,
+      })
+      .mockResolvedValueOnce({}); /* DeleteBucketCommand only */
     mockCfnSend.mockResolvedValueOnce({});
 
     spyOn(console, 'log').mockReturnValue(undefined);
     await deleteStack('dev');
 
-    // 1x List + 1x DeleteBucket = 2 (no DeleteObjects)
+    /* 1x List + 1x DeleteBucket = 2 (no DeleteObjects) */
     expect(mockS3Send).toHaveBeenCalledTimes(2);
   });
 
   it('treats missing Versions and DeleteMarkers fields as empty arrays', async () => {
     mockS3Send
-      .mockResolvedValueOnce({ IsTruncated: false }) // neither field present
-      .mockResolvedValueOnce({}); // DeleteBucketCommand only
+      .mockResolvedValueOnce({ IsTruncated: false }) /* neither field present */
+      .mockResolvedValueOnce({}); /* DeleteBucketCommand only */
     mockCfnSend.mockResolvedValueOnce({});
 
     spyOn(console, 'log').mockReturnValue(undefined);
@@ -158,12 +176,16 @@ describe('deleteStack()', () => {
   it('sets AWS_PROFILE when profile is present', async () => {
     getDeploymentMeta.mockReturnValueOnce({
       region: 'us-east-1',
-      profile: 'profile-123',
       stackName: 'my-stack',
+      profile: 'profile-123',
     } as DeploymentMeta);
 
     mockS3Send
-      .mockResolvedValueOnce({ Versions: [], DeleteMarkers: [], IsTruncated: false })
+      .mockResolvedValueOnce({
+        Versions: [],
+        DeleteMarkers: [],
+        IsTruncated: false,
+      })
       .mockResolvedValueOnce({});
     mockCfnSend.mockResolvedValueOnce({});
 
@@ -175,7 +197,11 @@ describe('deleteStack()', () => {
 
   it('does not set AWS_PROFILE when profile is undefined', async () => {
     mockS3Send
-      .mockResolvedValueOnce({ Versions: [], DeleteMarkers: [], IsTruncated: false })
+      .mockResolvedValueOnce({
+        Versions: [],
+        DeleteMarkers: [],
+        IsTruncated: false,
+      })
       .mockResolvedValueOnce({});
     mockCfnSend.mockResolvedValueOnce({});
 
