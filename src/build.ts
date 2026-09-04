@@ -22,7 +22,10 @@ const DEFAULT_DYNAMO_ACTIONS = [
   'dynamodb:DeleteItem',
 ];
 
-const build = (config: Config): Record<string, unknown> => {
+/**
+ * Builds the CloudFormation template for a `@kravc/dos` service.
+ */
+function build(config: Config): Record<string, unknown> {
   const env = process.env.NODE_APP_INSTANCE || DEFAULT_ENV;
   const nodeEnv = process.env.NODE_ENV || DEFAULT_NODE_ENV;
 
@@ -276,6 +279,6 @@ const build = (config: Config): Record<string, unknown> => {
   }
 
   return template;
-};
+}
 
 export default build;

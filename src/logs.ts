@@ -11,7 +11,10 @@ const POLL_INTERVAL_MS = 2000;
 const ONE_MINUTE_MS = 60_000;
 const ONE_SECOND_MS = 1000;
 
-const _getLogs = async (logs: CloudWatchLogsClient, command: FilterLogEventsCommand, logGroupName: string) => {
+/**
+ * Sends the filter command, exiting with a message on a missing log group.
+ */
+async function _getLogs(logs: CloudWatchLogsClient, command: FilterLogEventsCommand, logGroupName: string) {
   let result;
 
   try {
@@ -35,9 +38,12 @@ const _getLogs = async (logs: CloudWatchLogsClient, command: FilterLogEventsComm
   }
 
   return result;
-};
+}
 
-const logs = async (env?: Env): Promise<void> => {
+/**
+ * Polls CloudWatch Logs for a deployed function and streams events to stdout.
+ */
+async function logs(env?: Env): Promise<void> {
   const config = getConfig(env);
 
   const {
@@ -102,6 +108,6 @@ const logs = async (env?: Env): Promise<void> => {
       await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS));
     }
   }
-};
+}
 
 export default logs;

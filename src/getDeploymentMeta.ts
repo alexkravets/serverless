@@ -11,7 +11,10 @@ export interface DeploymentMeta {
   profile: string | undefined;
 }
 
-const getDeploymentMeta = (config: Config): DeploymentMeta => {
+/**
+ * Derives the CloudFormation stack name, region, and profile from config.
+ */
+function getDeploymentMeta(config: Config): DeploymentMeta {
   const env = process.env.NODE_APP_INSTANCE || DEFAULT_ENV;
 
   const aws = config.aws ?? {};
@@ -35,6 +38,6 @@ const getDeploymentMeta = (config: Config): DeploymentMeta => {
   };
 
   return deploymentMeta;
-};
+}
 
 export default getDeploymentMeta;

@@ -13,7 +13,10 @@ import createTemplate from './createTemplate';
 import getConfig, { type Env } from '../getConfig';
 import getDeploymentMeta from '../getDeploymentMeta';
 
-const deploy = async (env?: Env): Promise<void> => {
+/**
+ * Zips the project, uploads it to S3, and deploys the CloudFormation stack.
+ */
+async function deploy(env?: Env): Promise<void> {
   const config = getConfig(env);
 
   const {
@@ -41,6 +44,6 @@ const deploy = async (env?: Env): Promise<void> => {
   const template = createTemplate(config, bucket, s3Key);
 
   await deployStack(cfn, stackName, template);
-};
+}
 
 export default deploy;

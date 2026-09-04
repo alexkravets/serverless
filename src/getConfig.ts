@@ -27,7 +27,10 @@ export interface Config {
 
 export type Env = 'dev' | 'stg' | 'prd';
 
-const getConfig = (env: Env = DEFAULT_ENV): Config => {
+/**
+ * Sets the env vars the `config` package resolves from, then loads it.
+ */
+function getConfig(env: Env = DEFAULT_ENV): Config {
   process.env.NODE_ENV = DEFAULT_NODE_ENV;
   process.env.NODE_APP_INSTANCE = env;
 
@@ -35,6 +38,6 @@ const getConfig = (env: Env = DEFAULT_ENV): Config => {
   const config: Config = JSON.parse(JSON.stringify(require('config')));
 
   return config;
-};
+}
 
 export default getConfig;

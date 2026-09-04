@@ -17,7 +17,10 @@ import {
 import getConfig, { type Env } from './getConfig';
 import getDeploymentMeta from './getDeploymentMeta';
 
-const deleteBucket = async (s3: S3Client, bucket: string) => {
+/**
+ * Empties a versioned S3 deployment bucket, then deletes the bucket itself.
+ */
+async function deleteBucket(s3: S3Client, bucket: string): Promise<void> {
   console.log(`Emptying deployment bucket ${bucket}...`);
 
   let keyMarker: string | undefined;
@@ -55,9 +58,12 @@ const deleteBucket = async (s3: S3Client, bucket: string) => {
 
   await s3.send(new DeleteBucketCommand({ Bucket: bucket }));
   console.log(`Deployment bucket ${bucket} deleted.`);
-};
+}
 
-const deleteStack = async (env?: Env): Promise<void> => {
+/**
+ * Empties and deletes the deployment bucket, then deletes the CFN stack.
+ */
+async function deleteStack(env?: Env): Promise<void> {
   const config = getConfig(env);
 
   const {
@@ -93,6 +99,6 @@ const deleteStack = async (env?: Env): Promise<void> => {
   }, { StackName: stackName });
 
   console.log(`Stack ${stackName} deleted.`);
-};
+}
 
 export default deleteStack;

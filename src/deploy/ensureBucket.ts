@@ -9,7 +9,10 @@ import {
   type BucketLocationConstraint,
 } from '@aws-sdk/client-s3';
 
-const ensureBucket = async (s3: S3Client, bucket: string, region: string | undefined): Promise<void> => {
+/**
+ * Creates the deployment S3 bucket if it does not already exist.
+ */
+async function ensureBucket(s3: S3Client, bucket: string, region: string | undefined): Promise<void> {
   try {
     await s3.send(new HeadBucketCommand({ Bucket: bucket }));
 
@@ -33,6 +36,6 @@ const ensureBucket = async (s3: S3Client, bucket: string, region: string | undef
   const command = new CreateBucketCommand(params);
 
   await s3.send(command);
-};
+}
 
 export default ensureBucket;

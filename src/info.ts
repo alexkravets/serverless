@@ -7,7 +7,10 @@ import { CloudFormationClient, DescribeStacksCommand } from '@aws-sdk/client-clo
 import getConfig, { type Env } from './getConfig';
 import getDeploymentMeta from './getDeploymentMeta';
 
-const info = async (env?: Env): Promise<void> => {
+/**
+ * Prints CloudFormation stack outputs for a deployed environment.
+ */
+async function info(env?: Env): Promise<void> {
   const config = getConfig(env);
 
   const {
@@ -43,6 +46,6 @@ const info = async (env?: Env): Promise<void> => {
       console.log(`  ${output.OutputKey}: ${output.OutputValue}`);
     }
   }
-};
+}
 
 export default info;

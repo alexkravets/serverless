@@ -28,7 +28,10 @@ const EXCLUDE_NODE_MODULES = [
   'node_modules/typescript/**',
 ];
 
-const copyToTemp = (srcDir: string, destDir: string, skipNodeModules: boolean): void => {
+/**
+ * Copies the project to a temp directory, optionally skipping node_modules.
+ */
+function copyToTemp(srcDir: string, destDir: string, skipNodeModules: boolean): void {
   const nodeModulesDir = path.join(srcDir, 'node_modules');
   const filter = (source: string): boolean => !skipNodeModules || source !== nodeModulesDir;
 
@@ -36,9 +39,12 @@ const copyToTemp = (srcDir: string, destDir: string, skipNodeModules: boolean): 
     filter,
     recursive: true,
   });
-};
+}
 
-const createZip = async (name: string): Promise<string> => {
+/**
+ * Builds the project and packages it into a Lambda deployment zip.
+ */
+async function createZip(name: string): Promise<string> {
   const srcDir = process.cwd();
   const outDir = path.join(srcDir, '.serverless');
   const outputPath = path.join(outDir, `${name}-${Date.now()}.zip`);
@@ -103,6 +109,6 @@ const createZip = async (name: string): Promise<string> => {
   }
 
   return outputPath;
-};
+}
 
 export default createZip;

@@ -16,11 +16,14 @@ import {
 
 import shouldCreateStack from './shouldCreateStack';
 
-const _waitForChangeSet = async (
+/**
+ * Waits for a change set, deleting it if there are no changes to deploy.
+ */
+async function _waitForChangeSet(
   cfn: CloudFormationClient,
   StackName: string,
   ChangeSetName: string
-) => {
+): Promise<void> {
   const waiter = waitUntilChangeSetCreateComplete;
 
   try {
@@ -61,13 +64,16 @@ const _waitForChangeSet = async (
 
     throw new Error(`Change set failed: ${reason}`);
   }
-};
+}
 
-const deployStack = async (
+/**
+ * Creates and executes a CloudFormation change set, then prints stack outputs.
+ */
+async function deployStack(
   cfn: CloudFormationClient,
   StackName: string,
   template: Record<string, unknown>
-): Promise<void> => {
+): Promise<void> {
   const TemplateBody = JSON.stringify(template);
   const ChangeSetName = `deploy-${Date.now()}`;
 
@@ -118,6 +124,6 @@ const deployStack = async (
   for (const output of outputs) {
     console.log(`  ${output.OutputKey}: ${output.OutputValue}`);
   }
-};
+}
 
 export default deployStack;

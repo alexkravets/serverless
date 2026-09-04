@@ -19,12 +19,15 @@ if (!command) {
 process.env.NODE_ENV = 'serverless';
 process.env.NODE_APP_INSTANCE = env;
 
-const run = promise => {
+/**
+ * Logs and exits with code 1 if the given promise rejects.
+ */
+function run(promise) {
   promise.catch(err => {
     console.error(err.message || err);
     process.exit(1);
   });
-};
+}
 
 switch (command) {
   case 'build': {

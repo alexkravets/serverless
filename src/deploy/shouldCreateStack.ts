@@ -7,10 +7,13 @@ import {
   DescribeStacksCommand
 } from '@aws-sdk/client-cloudformation';
 
-const shouldCreateStack = async (
+/**
+ * Determines whether to CREATE a new stack or UPDATE an existing one.
+ */
+async function shouldCreateStack(
   cfn: CloudFormationClient,
   stackName: string
-): Promise<boolean> => {
+): Promise<boolean> {
   let result;
 
   try {
@@ -25,6 +28,6 @@ const shouldCreateStack = async (
   const shouldCreate = !stack || stack.StackStatus === 'REVIEW_IN_PROGRESS';
 
   return shouldCreate;
-};
+}
 
 export default shouldCreateStack;
