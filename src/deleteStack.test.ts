@@ -1,45 +1,66 @@
 'use strict';
 
-import { CloudFormationClient, waitUntilStackDeleteComplete } from '@aws-sdk/client-cloudformation';
-import { S3Client } from '@aws-sdk/client-s3';
+import * as actualCloudFormation from '@aws-sdk/client-cloudformation';
+import * as actualS3 from '@aws-sdk/client-s3';
+import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';
 import deleteStack from './deleteStack';
-import getConfig from './getConfig';
-import getDeploymentMeta from './getDeploymentMeta';
 import type { Config } from './getConfig';
 import type { DeploymentMeta } from './getDeploymentMeta';
 
-jest.mock('@aws-sdk/client-cloudformation');
-jest.mock('@aws-sdk/client-s3');
-jest.mock('./getConfig');
-jest.mock('./getDeploymentMeta');
+const s3ClientMock = mock();
+const cloudFormationClientMock = mock();
+const waitUntilStackDeleteComplete = mock();
+const getConfig = mock();
+const getDeploymentMeta = mock();
 
-const mockWaitUntilStackDeleteComplete = waitUntilStackDeleteComplete as jest.MockedFunction<typeof waitUntilStackDeleteComplete>;
+mock.module('@aws-sdk/client-s3', () => ({
+  ...actualS3,
+  S3Client: s3ClientMock,
+}));
 
-let mockS3Send: jest.Mock;
-let mockCfnSend: jest.Mock;
+mock.module('@aws-sdk/client-cloudformation', () => ({
+  ...actualCloudFormation,
+  CloudFormationClient: cloudFormationClientMock,
+  waitUntilStackDeleteComplete,
+}));
+
+mock.module('./getConfig', () => ({
+  __esModule: true,
+  default: getConfig,
+}));
+
+mock.module('./getDeploymentMeta', () => ({
+  __esModule: true,
+  default: getDeploymentMeta,
+}));
+
+let mockS3Send: ReturnType<typeof mock>;
+let mockCfnSend: ReturnType<typeof mock>;
 
 beforeEach(() => {
   delete process.env.AWS_PROFILE;
 
-  mockS3Send  = jest.fn();
-  mockCfnSend = jest.fn();
+  jest.clearAllMocks();
 
-  jest.mocked(S3Client).mockImplementation(() => ({ send: mockS3Send }) as unknown as S3Client);
-  jest.mocked(CloudFormationClient).mockImplementation(() => ({ send: mockCfnSend }) as unknown as CloudFormationClient);
+  mockS3Send  = mock();
+  mockCfnSend = mock();
 
-  jest.mocked(getConfig).mockReturnValue({} as unknown as Config);
+  s3ClientMock.mockImplementation(() => ({ send: mockS3Send }));
+  cloudFormationClientMock.mockImplementation(() => ({ send: mockCfnSend }));
 
-  jest.mocked(getDeploymentMeta).mockReturnValue({
+  getConfig.mockReturnValue({} as unknown as Config);
+
+  getDeploymentMeta.mockReturnValue({
     region: 'us-east-1',
     profile: undefined,
     stackName: 'my-stack',
   } as DeploymentMeta);
 
-  mockWaitUntilStackDeleteComplete.mockResolvedValue({ state: 'SUCCESS' } as Awaited<ReturnType<typeof waitUntilStackDeleteComplete>>);
+  waitUntilStackDeleteComplete.mockResolvedValue({ state: 'SUCCESS' } as never);
 });
 
 afterEach(() => {
-  jest.clearAllMocks();
+  jest.restoreAllMocks();
 });
 
 describe('deleteStack()', () => {
@@ -50,12 +71,12 @@ describe('deleteStack()', () => {
       .mockResolvedValueOnce({}); // DeleteBucketCommand
     mockCfnSend.mockResolvedValueOnce({});
 
-    const consoleSpy = jest.spyOn(console, 'log').mockImplementation();
+    const consoleSpy = spyOn(console, 'log').mockReturnValue(undefined);
     await deleteStack('dev');
 
     expect(mockS3Send).toHaveBeenCalledTimes(3);
     expect(mockCfnSend).toHaveBeenCalledTimes(1);
-    expect(mockWaitUntilStackDeleteComplete).toHaveBeenCalledTimes(1);
+    expect(waitUntilStackDeleteComplete).toHaveBeenCalledTimes(1);
 
     const output = consoleSpy.mock.calls.flat().join('\n');
     expect(output).toContain('my-stack-us-east-1-deployments');
@@ -82,7 +103,7 @@ describe('deleteStack()', () => {
       .mockResolvedValueOnce({}); // DeleteBucketCommand
     mockCfnSend.mockResolvedValueOnce({});
 
-    jest.spyOn(console, 'log').mockImplementation();
+    spyOn(console, 'log').mockReturnValue(undefined);
     await deleteStack('dev');
 
     // 2x List + 2x DeleteObjects + 1x DeleteBucket = 5
@@ -95,7 +116,7 @@ describe('deleteStack()', () => {
       .mockResolvedValueOnce({}); // DeleteBucketCommand only
     mockCfnSend.mockResolvedValueOnce({});
 
-    jest.spyOn(console, 'log').mockImplementation();
+    spyOn(console, 'log').mockReturnValue(undefined);
     await deleteStack('dev');
 
     // 1x List + 1x DeleteBucket = 2 (no DeleteObjects)
@@ -108,7 +129,7 @@ describe('deleteStack()', () => {
       .mockResolvedValueOnce({}); // DeleteBucketCommand only
     mockCfnSend.mockResolvedValueOnce({});
 
-    jest.spyOn(console, 'log').mockImplementation();
+    spyOn(console, 'log').mockReturnValue(undefined);
     await deleteStack('dev');
 
     expect(mockS3Send).toHaveBeenCalledTimes(2);
@@ -119,23 +140,23 @@ describe('deleteStack()', () => {
     mockS3Send.mockRejectedValueOnce(err);
     mockCfnSend.mockResolvedValueOnce({});
 
-    const consoleSpy = jest.spyOn(console, 'log').mockImplementation();
+    const consoleSpy = spyOn(console, 'log').mockReturnValue(undefined);
     await deleteStack('dev');
 
     expect(mockCfnSend).toHaveBeenCalledTimes(1);
-    expect(mockWaitUntilStackDeleteComplete).toHaveBeenCalledTimes(1);
+    expect(waitUntilStackDeleteComplete).toHaveBeenCalledTimes(1);
     consoleSpy.mockRestore();
   });
 
   it('re-throws S3 errors other than NoSuchBucket', async () => {
     mockS3Send.mockRejectedValueOnce(Object.assign(new Error('AccessDenied'), { name: 'AccessDenied' }));
 
-    jest.spyOn(console, 'log').mockImplementation();
+    spyOn(console, 'log').mockReturnValue(undefined);
     await expect(deleteStack('dev')).rejects.toThrow('AccessDenied');
   });
 
   it('sets AWS_PROFILE when profile is present', async () => {
-    jest.mocked(getDeploymentMeta).mockReturnValueOnce({
+    getDeploymentMeta.mockReturnValueOnce({
       region: 'us-east-1',
       profile: 'profile-123',
       stackName: 'my-stack',
@@ -146,7 +167,7 @@ describe('deleteStack()', () => {
       .mockResolvedValueOnce({});
     mockCfnSend.mockResolvedValueOnce({});
 
-    jest.spyOn(console, 'log').mockImplementation();
+    spyOn(console, 'log').mockReturnValue(undefined);
     await deleteStack('dev');
 
     expect(process.env.AWS_PROFILE).toBe('profile-123');
@@ -158,7 +179,7 @@ describe('deleteStack()', () => {
       .mockResolvedValueOnce({});
     mockCfnSend.mockResolvedValueOnce({});
 
-    jest.spyOn(console, 'log').mockImplementation();
+    spyOn(console, 'log').mockReturnValue(undefined);
     await deleteStack('dev');
 
     expect(process.env.AWS_PROFILE).toBeUndefined();

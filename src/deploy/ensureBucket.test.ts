@@ -1,28 +1,20 @@
 'use strict';
 
-import { S3Client } from '@aws-sdk/client-s3';
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import type { S3Client } from '@aws-sdk/client-s3';
 import ensureBucket from './ensureBucket';
 
-jest.mock('@aws-sdk/client-s3', () => {
-  const actual = jest.requireActual('@aws-sdk/client-s3');
-  return { ...actual, S3Client: jest.fn() };
-});
-
-let mockSend: jest.Mock;
+let mockSend: ReturnType<typeof mock>;
+let s3: S3Client;
 
 beforeEach(() => {
-  mockSend = jest.fn();
-  jest.mocked(S3Client).mockImplementation(() => ({ send: mockSend }) as unknown as S3Client);
-});
-
-afterEach(() => {
-  jest.clearAllMocks();
+  mockSend = mock();
+  s3 = { send: mockSend } as unknown as S3Client;
 });
 
 describe('ensureBucket()', () => {
   it('does not create bucket when it already exists', async () => {
     mockSend.mockResolvedValueOnce({});
-    const s3 = new S3Client({});
     await ensureBucket(s3, 'my-bucket', 'us-east-1');
     expect(mockSend).toHaveBeenCalledTimes(1);
   });
@@ -31,7 +23,6 @@ describe('ensureBucket()', () => {
     mockSend
       .mockRejectedValueOnce(new Error('NotFound'))
       .mockResolvedValueOnce({});
-    const s3 = new S3Client({});
     await ensureBucket(s3, 'my-bucket', 'us-east-1');
     expect(mockSend).toHaveBeenCalledTimes(2);
   });
@@ -40,7 +31,6 @@ describe('ensureBucket()', () => {
     mockSend
       .mockRejectedValueOnce(new Error('NotFound'))
       .mockResolvedValueOnce({});
-    const s3 = new S3Client({});
     await ensureBucket(s3, 'my-bucket', 'us-east-1');
     const createCommand = mockSend.mock.calls[1][0];
     expect(createCommand.input.CreateBucketConfiguration).toBeUndefined();
@@ -50,7 +40,6 @@ describe('ensureBucket()', () => {
     mockSend
       .mockRejectedValueOnce(new Error('NotFound'))
       .mockResolvedValueOnce({});
-    const s3 = new S3Client({});
     await ensureBucket(s3, 'my-bucket', 'eu-west-1');
     const createCommand = mockSend.mock.calls[1][0];
     expect(createCommand.input.CreateBucketConfiguration).toEqual({ LocationConstraint: 'eu-west-1' });
@@ -60,7 +49,6 @@ describe('ensureBucket()', () => {
     mockSend
       .mockRejectedValueOnce(new Error('NotFound'))
       .mockResolvedValueOnce({});
-    const s3 = new S3Client({});
     await ensureBucket(s3, 'my-bucket', undefined);
     const createCommand = mockSend.mock.calls[1][0];
     expect(createCommand.input.CreateBucketConfiguration).toBeUndefined();

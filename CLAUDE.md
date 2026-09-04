@@ -5,11 +5,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```sh
-npm run build        # Compile TypeScript (src/ → dist/)
-npm test             # Run Jest unit tests
-npm run lint         # ESLint with auto-fix on src/ and bin/
-npm run prepublishOnly  # Runs build before npm publish (automatic)
+bun run build      # Compile TypeScript (src/ → dist/)
+bun run test       # Type check + lint + build + bun test with coverage
+bun run typecheck  # tsc --noEmit over src/ (tests included)
+bun run lint       # ESLint with auto-fix on src/ and bin/
 ```
+
+Bun is the toolchain: `bun install`, `bun run <script>`, and `bun test`
+(tests import from `bun:test`). The package is still published to npm and
+consumed with any package manager.
 
 ## Architecture
 

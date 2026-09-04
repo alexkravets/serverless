@@ -1,31 +1,25 @@
 'use strict';
 
 import * as fs from 'fs';
-import { S3Client } from '@aws-sdk/client-s3';
+import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';
+import type { S3Client } from '@aws-sdk/client-s3';
 import uploadZip from './uploadZip';
 
-jest.mock('fs');
-jest.mock('@aws-sdk/client-s3', () => {
-  const actual = jest.requireActual('@aws-sdk/client-s3');
-  return { ...actual, S3Client: jest.fn() };
-});
-
-let mockSend: jest.Mock;
+let mockSend: ReturnType<typeof mock>;
 
 beforeEach(() => {
-  mockSend = jest.fn().mockResolvedValue({});
-  jest.mocked(S3Client).mockImplementation(() => ({ send: mockSend }) as unknown as S3Client);
-  jest.mocked(fs.createReadStream).mockReturnValue('stream' as unknown as fs.ReadStream);
-  jest.mocked(fs.unlinkSync).mockReturnValue(undefined);
+  mockSend = mock().mockResolvedValue({});
+  spyOn(fs, 'createReadStream').mockReturnValue('stream' as unknown as fs.ReadStream);
+  spyOn(fs, 'unlinkSync').mockReturnValue(undefined);
 });
 
 afterEach(() => {
-  jest.clearAllMocks();
+  jest.restoreAllMocks();
 });
 
 describe('uploadZip()', () => {
   it('uploads the zip to S3, then cleans up locally', async () => {
-    const s3 = new S3Client({});
+    const s3 = { send: mockSend } as unknown as S3Client;
     const bucket = 'deploy-bucket';
     const zipPath = '/tmp/app.zip';
 

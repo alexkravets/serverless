@@ -1,36 +1,36 @@
 'use strict';
 
-import {
-  CloudFormationClient,
+import * as actualCloudFormation from '@aws-sdk/client-cloudformation';
+import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';
+import type { CloudFormationClient } from '@aws-sdk/client-cloudformation';
+import deployStack from './deployStack';
+
+const waitUntilChangeSetCreateComplete = mock();
+const waitUntilStackCreateComplete = mock();
+const waitUntilStackUpdateComplete = mock();
+const shouldCreateStack = mock();
+
+mock.module('@aws-sdk/client-cloudformation', () => ({
+  ...actualCloudFormation,
   waitUntilChangeSetCreateComplete,
   waitUntilStackCreateComplete,
   waitUntilStackUpdateComplete,
-} from '@aws-sdk/client-cloudformation';
-import deployStack from './deployStack';
-import shouldCreateStack from './shouldCreateStack';
+}));
 
-jest.mock('@aws-sdk/client-cloudformation', () => {
-  const actual = jest.requireActual('@aws-sdk/client-cloudformation');
-  return {
-    ...actual,
-    CloudFormationClient: jest.fn(),
-    waitUntilChangeSetCreateComplete: jest.fn(),
-    waitUntilStackCreateComplete: jest.fn(),
-    waitUntilStackUpdateComplete: jest.fn(),
-  };
-});
-jest.mock('./shouldCreateStack');
+mock.module('./shouldCreateStack', () => ({
+  __esModule: true,
+  default: shouldCreateStack,
+}));
 
-let mockSend: jest.Mock;
+let mockSend: ReturnType<typeof mock>;
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockSend = jest.fn();
-  jest.mocked(CloudFormationClient).mockImplementation(() => ({ send: mockSend }) as unknown as CloudFormationClient);
-  jest.mocked(waitUntilChangeSetCreateComplete).mockResolvedValue({ state: 'SUCCESS', reason: '' } as never);
-  jest.mocked(waitUntilStackCreateComplete).mockResolvedValue({ state: 'SUCCESS', reason: '' } as never);
-  jest.mocked(waitUntilStackUpdateComplete).mockResolvedValue({ state: 'SUCCESS', reason: '' } as never);
-  jest.spyOn(console, 'log').mockImplementation();
+  mockSend = mock();
+  waitUntilChangeSetCreateComplete.mockResolvedValue({ state: 'SUCCESS', reason: '' } as never);
+  waitUntilStackCreateComplete.mockResolvedValue({ state: 'SUCCESS', reason: '' } as never);
+  waitUntilStackUpdateComplete.mockResolvedValue({ state: 'SUCCESS', reason: '' } as never);
+  spyOn(console, 'log').mockReturnValue(undefined);
 });
 
 afterEach(() => {
@@ -39,13 +39,13 @@ afterEach(() => {
 
 describe('deployStack()', () => {
   it('uses CREATE change set type on first deploy', async () => {
-    jest.mocked(shouldCreateStack).mockResolvedValueOnce(true);
+    shouldCreateStack.mockResolvedValueOnce(true);
     mockSend
       .mockResolvedValueOnce({}) // CreateChangeSet
       .mockResolvedValueOnce({}) // ExecuteChangeSet
       .mockResolvedValueOnce({ Stacks: [{ Outputs: [] }] }); // DescribeStacks
 
-    const cfn = new CloudFormationClient({});
+    const cfn = { send: mockSend } as unknown as CloudFormationClient;
     await deployStack(cfn, 'my-stack', {});
 
     const createCommand = mockSend.mock.calls[0][0];
@@ -55,13 +55,13 @@ describe('deployStack()', () => {
   });
 
   it('uses UPDATE change set type when stack already exists', async () => {
-    jest.mocked(shouldCreateStack).mockResolvedValueOnce(false);
+    shouldCreateStack.mockResolvedValueOnce(false);
     mockSend
       .mockResolvedValueOnce({})
       .mockResolvedValueOnce({})
       .mockResolvedValueOnce({ Stacks: [{ Outputs: [] }] });
 
-    const cfn = new CloudFormationClient({});
+    const cfn = { send: mockSend } as unknown as CloudFormationClient;
     await deployStack(cfn, 'my-stack', {});
 
     const createCommand = mockSend.mock.calls[0][0];
@@ -71,7 +71,7 @@ describe('deployStack()', () => {
   });
 
   it('prints stack outputs after successful deploy', async () => {
-    jest.mocked(shouldCreateStack).mockResolvedValueOnce(false);
+    shouldCreateStack.mockResolvedValueOnce(false);
     mockSend
       .mockResolvedValueOnce({})
       .mockResolvedValueOnce({})
@@ -83,15 +83,15 @@ describe('deployStack()', () => {
         }],
       });
 
-    const cfn = new CloudFormationClient({});
+    const cfn = { send: mockSend } as unknown as CloudFormationClient;
     await deployStack(cfn, 'my-stack', {});
 
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining('ApiEndpoint'));
   });
 
   it('logs no-changes message and deletes change set when nothing changed', async () => {
-    jest.mocked(shouldCreateStack).mockResolvedValueOnce(false);
-    jest.mocked(waitUntilChangeSetCreateComplete).mockRejectedValueOnce(new Error('waiter failed'));
+    shouldCreateStack.mockResolvedValueOnce(false);
+    waitUntilChangeSetCreateComplete.mockRejectedValueOnce(new Error('waiter failed'));
 
     mockSend
       .mockResolvedValueOnce({}) // CreateChangeSet
@@ -100,62 +100,62 @@ describe('deployStack()', () => {
       .mockResolvedValueOnce({}) // ExecuteChangeSet (called after _waitForChangeSet returns)
       .mockResolvedValueOnce({ Stacks: [{ Outputs: [] }] }); // DescribeStacks
 
-    const cfn = new CloudFormationClient({});
+    const cfn = { send: mockSend } as unknown as CloudFormationClient;
     await deployStack(cfn, 'my-stack', {});
 
     expect(console.log).toHaveBeenCalledWith('No changes to deploy.');
   });
 
   it('throws when change set fails with a real error', async () => {
-    jest.mocked(shouldCreateStack).mockResolvedValueOnce(false);
-    jest.mocked(waitUntilChangeSetCreateComplete).mockRejectedValueOnce(new Error('waiter failed'));
+    shouldCreateStack.mockResolvedValueOnce(false);
+    waitUntilChangeSetCreateComplete.mockRejectedValueOnce(new Error('waiter failed'));
 
     mockSend
       .mockResolvedValueOnce({}) // CreateChangeSet
       .mockResolvedValueOnce({ StatusReason: 'Template format error: unexpected property.' }); // DescribeChangeSet
 
-    const cfn = new CloudFormationClient({});
+    const cfn = { send: mockSend } as unknown as CloudFormationClient;
 
     await expect(deployStack(cfn, 'my-stack', {}))
       .rejects.toThrow('Change set failed: Template format error: unexpected property.');
   });
 
   it('uses empty reason when DescribeChangeSet has no StatusReason', async () => {
-    jest.mocked(shouldCreateStack).mockResolvedValueOnce(false);
-    jest.mocked(waitUntilChangeSetCreateComplete).mockRejectedValueOnce(new Error('waiter failed'));
+    shouldCreateStack.mockResolvedValueOnce(false);
+    waitUntilChangeSetCreateComplete.mockRejectedValueOnce(new Error('waiter failed'));
 
     mockSend
       .mockResolvedValueOnce({}) // CreateChangeSet
       .mockResolvedValueOnce({}); // DescribeChangeSet (no StatusReason)
 
-    const cfn = new CloudFormationClient({});
+    const cfn = { send: mockSend } as unknown as CloudFormationClient;
 
     await expect(deployStack(cfn, 'my-stack', {}))
       .rejects.toThrow('Change set failed:');
   });
 
   it('defaults outputs to [] when DescribeStacks has Outputs = undefined', async () => {
-    jest.mocked(shouldCreateStack).mockResolvedValueOnce(false);
+    shouldCreateStack.mockResolvedValueOnce(false);
 
     mockSend
       .mockResolvedValueOnce({}) // CreateChangeSet
       .mockResolvedValueOnce({}) // ExecuteChangeSet
       .mockResolvedValueOnce({ Stacks: [{ Outputs: undefined }] }); // DescribeStacks
 
-    const cfn = new CloudFormationClient({});
+    const cfn = { send: mockSend } as unknown as CloudFormationClient;
     await deployStack(cfn, 'my-stack', {});
 
     expect(console.log).toHaveBeenCalledWith('\nDeployment complete:');
   });
 
   it('includes CAPABILITY_IAM and CAPABILITY_NAMED_IAM', async () => {
-    jest.mocked(shouldCreateStack).mockResolvedValueOnce(true);
+    shouldCreateStack.mockResolvedValueOnce(true);
     mockSend
       .mockResolvedValueOnce({})
       .mockResolvedValueOnce({})
       .mockResolvedValueOnce({ Stacks: [{ Outputs: [] }] });
 
-    const cfn = new CloudFormationClient({});
+    const cfn = { send: mockSend } as unknown as CloudFormationClient;
     await deployStack(cfn, 'my-stack', {});
 
     const createCommand = mockSend.mock.calls[0][0];

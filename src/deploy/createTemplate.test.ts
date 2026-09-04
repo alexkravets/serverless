@@ -1,12 +1,12 @@
 'use strict';
 
 import * as fs from 'fs';
+import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';
 import createTemplate from './createTemplate';
 
-jest.mock('fs');
-jest.mock('../build', () => ({
+mock.module('../build', () => ({
   __esModule: true,
-  default: jest.fn().mockReturnValue({
+  default: mock().mockReturnValue({
     Resources: {
       ApiFunction: {
         Properties: { Code: '.' },
@@ -17,12 +17,12 @@ jest.mock('../build', () => ({
 }));
 
 beforeEach(() => {
-  jest.mocked(fs.mkdirSync).mockReturnValue(undefined);
-  jest.mocked(fs.writeFileSync).mockReturnValue(undefined);
+  spyOn(fs, 'mkdirSync').mockReturnValue(undefined);
+  spyOn(fs, 'writeFileSync').mockReturnValue(undefined);
 });
 
 afterEach(() => {
-  jest.clearAllMocks();
+  jest.restoreAllMocks();
 });
 
 describe('createTemplate()', () => {

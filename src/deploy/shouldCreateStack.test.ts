@@ -1,19 +1,13 @@
 'use strict';
 
-import { CloudFormationClient } from '@aws-sdk/client-cloudformation';
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import type { CloudFormationClient } from '@aws-sdk/client-cloudformation';
 import shouldCreateStack from './shouldCreateStack';
 
-jest.mock('@aws-sdk/client-cloudformation');
-
-let mockSend: jest.Mock;
+let mockSend: ReturnType<typeof mock>;
 
 beforeEach(() => {
-  mockSend = jest.fn();
-  jest.mocked(CloudFormationClient).mockImplementation(() => ({ send: mockSend }) as unknown as CloudFormationClient);
-});
-
-afterEach(() => {
-  jest.clearAllMocks();
+  mockSend = mock();
 });
 
 describe('shouldCreateStack()', () => {
@@ -40,7 +34,7 @@ describe('shouldCreateStack()', () => {
     ],
   ])('decides whether to create the stack when %s', async (_label, setup, expected) => {
     setup();
-    const cfn = new CloudFormationClient({});
+    const cfn = { send: mockSend } as unknown as CloudFormationClient;
     expect(await shouldCreateStack(cfn, 'foo')).toBe(expected);
   });
 });

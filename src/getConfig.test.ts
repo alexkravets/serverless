@@ -1,5 +1,6 @@
 'use strict';
 
+import { beforeEach, describe, expect, it } from 'bun:test';
 import getConfig from './getConfig';
 import { DEFAULT_ENV, DEFAULT_NODE_ENV } from './constants';
 

@@ -1,22 +1,28 @@
 'use strict';
 
+import * as actualCloudFormation from '@aws-sdk/client-cloudformation';
+import { afterEach, beforeEach, describe, expect, it, jest, mock, spyOn } from 'bun:test';
 import info from './info';
-import { CloudFormationClient } from '@aws-sdk/client-cloudformation';
 
-jest.mock('@aws-sdk/client-cloudformation');
+const cloudFormationClientMock = mock();
 
-let mockSend: jest.Mock;
+mock.module('@aws-sdk/client-cloudformation', () => ({
+  ...actualCloudFormation,
+  CloudFormationClient: cloudFormationClientMock,
+}));
+
+let mockSend: ReturnType<typeof mock>;
 
 beforeEach(() => {
   delete process.env.GITHUB_ACTIONS;
   delete process.env.AWS_PROFILE;
 
-  mockSend = jest.fn();
-  jest.mocked(CloudFormationClient).mockImplementation(() => ({ send: mockSend }) as unknown as CloudFormationClient);
+  mockSend = mock();
+  cloudFormationClientMock.mockImplementation(() => ({ send: mockSend }));
 });
 
 afterEach(() => {
-  jest.clearAllMocks();
+  jest.restoreAllMocks();
 });
 
 describe('info()', () => {
@@ -31,7 +37,7 @@ describe('info()', () => {
       }],
     });
 
-    const consoleSpy = jest.spyOn(console, 'log').mockImplementation();
+    const consoleSpy = spyOn(console, 'log').mockReturnValue(undefined);
     await info('dev');
 
     expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('my-svc-v1-test'));
@@ -50,7 +56,7 @@ describe('info()', () => {
       }],
     });
 
-    const consoleSpy = jest.spyOn(console, 'log').mockImplementation();
+    const consoleSpy = spyOn(console, 'log').mockReturnValue(undefined);
     await info('dev');
 
     const calls = consoleSpy.mock.calls.flat();
@@ -62,7 +68,7 @@ describe('info()', () => {
   it('prints not-found message when stack does not exist', async () => {
     mockSend.mockResolvedValue({ Stacks: [] });
 
-    const consoleSpy = jest.spyOn(console, 'log').mockImplementation();
+    const consoleSpy = spyOn(console, 'log').mockReturnValue(undefined);
     await info('dev');
 
     expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('not found'));
@@ -71,14 +77,13 @@ describe('info()', () => {
 
   it('sets AWS_PROFILE from config', async () => {
     mockSend.mockResolvedValue({ Stacks: [{ StackName: 'x', StackStatus: 'CREATE_COMPLETE', Outputs: [] }] });
-    jest.spyOn(console, 'log').mockImplementation();
+    spyOn(console, 'log').mockReturnValue(undefined);
 
     // Simulate getDeploymentMeta returning a profile by patching env
-    // (profile is only set when aws.profile is in config — this verifies the env var is applied)
-    delete process.env.AWS_PROFILE;
+    // (profile is only set when aws.profile is in config — this verifies the
+    // env var is applied; AWS_PROFILE is already unset by beforeEach)
     await info('dev');
 
-    // Without a profile in the (empty) test config, AWS_PROFILE should remain unset
     expect(process.env.AWS_PROFILE).toBe('default');
 
     jest.restoreAllMocks();
