@@ -1,62 +1,50 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+See [README.md](README.md) for what the package does: CLI commands,
+configuration options, the deploy pipeline, the generated CloudFormation
+stack, and the least-privilege IAM deployer setup.
 
-## Commands
+## Documentation
 
-```sh
-bun run build      # Compile TypeScript (src/ → dist/)
-bun run test       # Type check + lint + build + bun test with coverage
-bun run typecheck  # tsc --noEmit over src/ (tests included)
-bun run lint       # ESLint with auto-fix on src/ and bin/
-```
+- Language: American English.
+- `README.md` is consumer-facing: what the package is, install, configuration, and usage.
+- `CLAUDE.md` is contributor-facing: constraints, stable contracts, and rules that are not derivable from the code.
+- Keep each fact in exactly one place — `CLAUDE.md` references `README.md` instead of restating it.
+- A commit that changes CLI behavior, configuration options, or emitted resources updates `README.md` in the same commit.
 
-Bun is the toolchain: `bun install`, `bun run <script>`, and `bun test`
-(tests import from `bun:test`). The package is still published to npm and
-consumed with any package manager.
+## Bun tooling
 
-## Architecture
+Default to Bun instead of Node.js:
 
-This is `@kravc/serverless` v2, a dev-dependency CLI tool for [@kravc/dos](https://github.com/alexkravets/dos) services. It generates a CloudFormation template from environment-specific config and deploys via AWS SDK — no Serverless Framework dependency.
+- Use `bun <file>`, `bun install`, `bun run <script>`, and `bunx <package>`.
+- Tests import from `bun:test`; `bun run test` is the full gate (typecheck + lint + build + tests with coverage).
+- The package is still published to npm and consumed with any package manager.
 
-### Source layout
+## Stable contracts
 
-- `src/constants.ts` — shared constants (`DEFAULT_SERVICE`, `DEFAULT_TABLE`, `DEFAULT_RUNTIME`, `DEFAULT_TIMEOUT`, `DEFAULT_MEMORY`, etc.)
-- `src/getConfig.ts` — `Config`/`DynamoTableConfig` interfaces; `getConfig(env?)` sets env vars and loads the `config` package
-- `src/getDeploymentMeta.ts` — `DeploymentMeta` interface; `getDeploymentMeta(config)` returns `{ stackName, region, profile }`
-- `src/build.ts` — `build(config)` returns a CloudFormation template object
-- `src/index.ts` — public re-exports from all modules
-- `src/deploy.ts` — CLI logic: zip project, upload to S3, create/execute CloudFormation change set
-- `src/deleteStack.ts` — CLI logic: empty and delete the S3 deployment bucket, then delete the CloudFormation stack
+- Lambda function and stack are named `{service}-{env}` — no `-api` suffix.
+- Deployment bucket is `{stackName}-{region}-deployments` (region falls back to `us-east-1`); the region in the name keeps buckets distinct across regions and avoids S3's global-namespace release lag when the same stack is redeployed to a different region.
+- The IAM policy in README's AWS Deployment Profile section scopes by the emitted names (`*-lambdaRole`, `*-deployments`, `/aws/lambda/*`) — keep it in sync when changing naming or adding resource types.
+- `bin/sls.js` must set `NODE_ENV=serverless` and `NODE_APP_INSTANCE={env}` before requiring any module, or the `config` package resolves the wrong file.
+- `dist/` is not tracked in git; `prepublishOnly` builds it for npm.
 
-Deployment bucket name: `{stackName}-{region}-deployments` (region falls back to `us-east-1` when `aws.region` is unset). Including the region keeps names distinct across regions and avoids S3's global-namespace release lag when the same stack is redeployed to a different region.
-- `src/info.ts` — CLI logic: describe CloudFormation stack outputs
-- `src/logs.ts` — CLI logic: poll CloudWatch Logs and stream to stdout
+## Changelog
 
-TypeScript source compiles to `dist/` (not tracked in git, published to npm via `prepublishOnly`).
+`CHANGELOG.md` follows the [Keep a Changelog](https://keepachangelog.com) format:
 
-### bin/ script
+- Newest release first; one `## [x.y.z] - YYYY-MM-DD` section per version.
+- Group entries under `### Added`, `### Changed`, `### Deprecated`, `### Removed`, `### Fixed`, `### Security`; include only non-empty groups.
+- Collect entries for unreleased work under `## [Unreleased]` at the top; rename it to a version section when the version is bumped.
+- Write entries for package consumers — public API and behavior changes, not internal refactors.
+- Every commit that changes the public API or shipped behavior must update the changelog in the same commit.
 
-Single entry point `bin/sls.js` — accepts `sls <command> [env]`:
+## Commit messages
 
-- `sls build [env]` — generates `template.yaml` + `.deployment` (for inspection)
-- `sls deploy [env]` → `dist/deploy.main(env)`
-- `sls delete [env]` → `dist/deleteStack.default(env)` — empties deployment bucket then deletes the stack
-- `sls info [env]` → `dist/info.main(env)`
-- `sls logs [env]` → `dist/logs.main(env)`
+- Subject line in the imperative mood ("Add X", not "Added X"), capitalized, no trailing period, at most 50 characters.
+- For a change with more than one notable point, add a body after a blank line: a `- ` bullet list of the notable changes, wrapped at 72 characters.
+- Explain what changed and why, not how; skip types, scopes, and emoji prefixes.
 
-Sets `NODE_ENV=serverless` and `NODE_APP_INSTANCE={env}` before loading any modules.
+## Code style
 
-### Config convention in consuming projects
-
-Environment config lives in `config/serverless-{env}.yaml` in the consuming project. The `config` npm package resolves it via `NODE_ENV=serverless` + `NODE_APP_INSTANCE={env}`, which the bin scripts set before loading config.
-
-### CloudFormation template structure
-
-`build()` generates a template with these resources: `LambdaRole` (IAM), `ApiLogGroup` (CloudWatch Logs), `ApiFunction` (Lambda, named `{service}-{env}` — no `-api` suffix), `RestApi` (API Gateway REST/EDGE), `ApiGatewayRequestValidator`, `OperationResource` (`/{operationId}`), six HTTP methods (GET `/`, GET/POST/PATCH/DELETE/OPTIONS `/{operationId}`), `ApiDeployment`, `ApiStage`, `ApiGatewayPermission`.
-
-Outputs: `ApiEndpoint`, `FunctionName`, `FunctionArn`.
-
-### Code style
-
-ESLint enforces semicolons and single quotes. TypeScript strict mode is enabled.
+- ESLint (dos-composer's shared ruleset) enforces semicolons and single quotes; `bun run lint` auto-fixes.
+- TypeScript strict mode is enabled.

@@ -1,25 +1,45 @@
 {
   "name": "@kravc/serverless",
   "version": "2.0.0-alpha.3",
-  "description": "Serverless configuration builder and deployment tool for @kravc/dos service.",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "description": "CloudFormation-based deployment tool for @kravc/dos services.",
+  "keywords": [
+    "aws",
+    "lambda",
+    "cloudformation",
+    "api-gateway",
+    "serverless",
+    "deployment",
+    "dos"
+  ],
+  "license": "ISC",
+  "author": "Oleksandr Kravets <a@kra.vc>",
   "repository": {
     "type": "git",
-    "url": "http://github.com/alexkravets/serverless.git"
+    "url": "git+https://github.com/alexkravets/serverless.git"
   },
-  "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "lint": "eslint --fix src/ bin/",
-    "typecheck": "tsc --noEmit",
-    "test": "bun run typecheck && bun run lint && bun run build && bun test --isolate --coverage",
-    "prepublishOnly": "bun run build"
+  "homepage": "https://github.com/alexkravets/serverless#readme",
+  "bugs": {
+    "url": "https://github.com/alexkravets/serverless/issues"
   },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "bin": {
     "sls": "bin/sls.js"
   },
-  "author": "Oleksandr Kravets <a@kra.vc>",
-  "license": "ISC",
+  "files": [
+    "bin",
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint --fix src/ bin/",
+    "test": "bun run typecheck && bun run lint && bun run build && bun test --isolate --coverage",
+    "prepublishOnly": "bun run build"
+  },
   "dependencies": {
     "@aws-sdk/client-cloudformation": "^3.0.0",
     "@aws-sdk/client-cloudwatch-logs": "^3.0.0",
