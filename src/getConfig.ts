@@ -20,6 +20,7 @@ export interface Config {
     service?: string;
     timeout?: number;
     memorySize?: number;
+    logRetentionInDays?: number;
     iamRoleStatements?: object[];
     environment?: Record<string, string>;
   };

@@ -40,6 +40,14 @@ function build(config: Config): Record<string, unknown> {
   const timeout = serverless.timeout ?? DEFAULT_TIMEOUT;
   const memorySize = serverless.memorySize ?? DEFAULT_MEMORY;
 
+  /* NOTE: Without a retention, CloudWatch keeps the logs forever. */
+  const logGroupProperties: Record<string, unknown> = { LogGroupName: `/aws/lambda/${functionName}` };
+  const hasLogRetention = serverless.logRetentionInDays !== undefined;
+
+  if (hasLogRetention) {
+    logGroupProperties.RetentionInDays = serverless.logRetentionInDays;
+  }
+
   /* NOTE: IAM statements */
   const iamStatements: object[] = [
     {
@@ -160,7 +168,7 @@ function build(config: Config): Record<string, unknown> {
     Resources: {
       ApiLogGroup: {
         Type: 'AWS::Logs::LogGroup',
-        Properties: { LogGroupName: `/aws/lambda/${functionName}` },
+        Properties: logGroupProperties,
       },
 
       RestApi: {

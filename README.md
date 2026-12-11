@@ -239,6 +239,7 @@ Everything else is derived from `package.json` or falls back to defaults.
 | `serverless.service` | package name + major version | Base name for the stack and function, e.g. `kravc-service-v1` for `@kravc/service@1.x` |
 | `serverless.timeout` | `6` | Lambda timeout in seconds |
 | `serverless.memorySize` | `1024` | Lambda memory in MB |
+| `serverless.logRetentionInDays` | — (kept forever) | Days CloudWatch keeps the logs of the function, one of the values CloudWatch accepts, such as `30` |
 | `serverless.environment` | — | Additional Lambda environment variables |
 | `serverless.iamRoleStatements` | — | Additional IAM statements for the Lambda role |
 | `dynamodb.name` | package name | Grants the function access to table `{name}-{env}` |

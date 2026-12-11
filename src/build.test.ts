@@ -74,6 +74,16 @@ describe('build()', () => {
       const lg = getResources(build({ serverless: { service: 'my-api-v1' } })).ApiLogGroup.Properties;
       expect(lg.LogGroupName).toBe('/aws/lambda/my-api-v1-test');
     });
+
+    it('keeps the logs without a retention by default', () => {
+      const lg = getResources(build({})).ApiLogGroup.Properties;
+      expect(lg.RetentionInDays).toBeUndefined();
+    });
+
+    it('deletes the logs after your chosen retention', () => {
+      const lg = getResources(build({ serverless: { logRetentionInDays: 30 } })).ApiLogGroup.Properties;
+      expect(lg.RetentionInDays).toBe(30);
+    });
   });
 
   describe('API Gateway setup', () => {
