@@ -16,7 +16,6 @@ export interface Config {
     profile?: string;
   };
   serverless?: {
-    custom?: object;
     service?: string;
     timeout?: number;
     memorySize?: number;

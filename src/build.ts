@@ -282,10 +282,6 @@ function build(config: Config): Record<string, unknown> {
     },
   };
 
-  if (serverless.custom) {
-    template.custom = serverless.custom;
-  }
-
   return template;
 }
 

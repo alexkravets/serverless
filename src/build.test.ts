@@ -197,13 +197,10 @@ describe('build()', () => {
     });
   });
 
-  it('copies your serverless.custom settings into the template', () => {
-    const custom = {
-      nested: { a: 1 },
-      featureFlag: true,
-    };
-    const result = build({ serverless: { custom } });
-    expect(result.custom).toBe(custom);
+  it('ignores serverless.custom left over from a 1.x config', () => {
+    const config = { serverless: { custom: { featureFlag: true } } };
+    const result = build(config as never);
+    expect(result).toEqual(build({}));
   });
 
   it('uses the default environment name when NODE_APP_INSTANCE is missing', () => {

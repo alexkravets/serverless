@@ -5,6 +5,35 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+First stable release of v2. This section summarizes the changes since 1.0.2; the alpha sections below have the details.
+
+**Upgrading from 1.x:** a 1.x stack cannot be updated in place — v2 uses the same stack and IAM role names with different CloudFormation resources. Remove the 1.x stack with `npx sls remove` before upgrading, then deploy with v2. This causes downtime, deletes the function's existing logs, and changes the API endpoint URL.
+
+### Added
+
+- `sls build` and `sls delete` commands.
+- `serverless.memorySize` and `serverless.logRetentionInDays` options.
+- Bun project support in deploy packaging.
+- TypeScript type declarations.
+
+### Changed
+
+- Deploys go directly through CloudFormation and the AWS SDK; the Serverless Framework is no longer a dependency.
+- Commands moved under a single `sls` binary: `npx deploy [ENV]` is now `npx sls deploy [ENV]`, and likewise for `info` and `logs`.
+- The Lambda function is named `{service}-{env}`, without the `-api` suffix.
+
+### Removed
+
+- The `build`, `deploy`, `info`, and `logs` binaries.
+- The `tables` config section for multiple DynamoDB tables; use `dynamodb` for one table and `serverless.iamRoleStatements` for access to others.
+- The `serverless.custom` option, which only configured the Serverless Framework and its plugins; a leftover value is ignored.
+
+### Fixed
+
+- `serverless.custom` no longer adds a `custom` section to the generated template, which is not a valid CloudFormation section.
+
 ## [2.0.0-alpha.5] - 2026-12-11
 
 ### Added
